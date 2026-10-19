@@ -1,0 +1,208 @@
+<?php
+
+namespace App\Http\Controllers\V1\{{ class }};
+
+use App\Helpers\ApiExceptionHelper;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\{{ class }}\Store{{ class }}Request;
+use App\Http\Requests\{{ class }}\Update{{ class }}Request;
+use App\Services\{{ class }}\{{ class }}Service;
+use Exception;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Routing\Controllers\Middleware;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+class {{ class }}Controller extends Controller implements HasMiddleware
+{
+    protected {{ class }}Service ${{ classLower }}Service;
+
+    /**
+     * @param {{ class }}Service ${{ classLower }}Service
+     */
+    public function __construct({{ class }}Service ${{ classLower }}Service)
+    {
+        $this->{{ classLower }}Service = ${{ classLower }}Service;
+    }
+
+    /**
+     * @return Middleware[]
+     */
+    public static function middleware(): array
+    {
+        return [
+            new Middleware('permission:view {{ classWords }}', only: ['index', 'show']),
+            new Middleware('permission:create {{ classWords }}', only: ['store']),
+            new Middleware('permission:edit {{ classWords }}', only: ['update']),
+            new Middleware('permission:delete {{ classWords }}', only: ['destroy']),
+        ];
+    }
+
+    /**
+     *
+     * Summary: Retrieve all {{ classWordsPlural }} with pagination
+     *
+     * @param Request $request
+     * @return JsonResponse
+     */
+    public function index(Request $request): JsonResponse
+    {
+        try {
+            $search = $request->only(['search']);
+            $perPage = $request->input('per_page') ?? null;
+
+            ${{ classLowerPlural }} = $this->{{ classLower }}Service->index($search, $perPage);
+
+            return $this->successResponse(
+                data: ${{ classLowerPlural }},
+                message: '{{ classWordsCapitalizedPlural }} retrieved successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching {{ classWordsPlural }}-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve a specific {{ classWords }} by ID
+     *
+     * @param int ${{ classLower }}Id
+     * @return JsonResponse
+     */
+    public function show(int ${{ classLower }}Id): JsonResponse
+    {
+        try {
+            ${{ classLower }} = $this->{{ classLower }}Service->show(${{ classLower }}Id);
+
+            return $this->successResponse(
+                data: ${{ classLower }},
+                message: '{{ classWordsCapitalized }} retrieved successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching a {{ classWords }}-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Store a new {{ classWords }}
+     *
+     * @param Store{{ class }}Request $request
+     * @return JsonResponse
+     * @throws Throwable
+     */
+    public function store(Store{{ class }}Request $request): JsonResponse
+    {
+        try {
+            Log::info('Store request received for {{ classWords }}', [
+                'request_data' => $request->all(),
+            ]);
+
+            ${{ classLower }} = $this->{{ classLower }}Service->store($request->validated());
+
+            return $this->successResponse(
+                data: ${{ classLower }},
+                message: '{{ classWordsCapitalized }} created successfully.',
+                statusCode: 201
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while creating a {{ classWords }}-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Update the {{ classWords }}
+     *
+     * @param Update{{ class }}Request $request
+     * @param int ${{ classLower }}Id
+     * @return JsonResponse
+     * @throws Throwable
+     */
+    public function update(Update{{ class }}Request $request, int ${{ classLower }}Id): JsonResponse
+    {
+        try {
+            Log::info('Update request received for {{ classWords }}: ' . ${{ classLower }}Id, [
+                'request_data' => $request->all(),
+            ]);
+
+            ${{ classLower }} = $this->{{ classLower }}Service->update(${{ classLower }}Id, $request->validated());
+
+            return $this->successResponse(
+                data: ${{ classLower }},
+                message: '{{ classWordsCapitalized }} updated successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while updating the {{ classWords }}-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Delete the {{ classWords }}
+     *
+     * @param int ${{ classLower }}Id
+     * @return JsonResponse
+     */
+    public function destroy(int ${{ classLower }}Id): JsonResponse
+    {
+        try {
+            Log::info('{{ classWordsCapitalized }} delete request received: ' . ${{ classLower }}Id);
+
+            $this->{{ classLower }}Service->destroy(${{ classLower }}Id);
+
+            return $this->successResponse(
+                message: '{{ classWordsCapitalized }} deleted successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while deleting the {{ classWords }}-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+}

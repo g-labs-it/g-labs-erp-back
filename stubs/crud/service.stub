@@ -1,0 +1,152 @@
+<?php
+
+namespace App\Services\{{ class }};
+
+use App\Constants\{{ class }}Constant;
+use App\Helpers\ApiExceptionHelper;
+use App\Models\{{ class }};
+use App\Repositories\{{ class }}\{{ class }}Repository;
+use Exception;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+
+class {{ class }}Service
+{
+    protected {{ class }}Repository ${{ classLower }}Repository;
+
+    /**
+     * @param {{ class }}Repository ${{ classLower }}Repository
+     */
+    public function __construct({{ class }}Repository ${{ classLower }}Repository)
+    {
+        $this->{{ classLower }}Repository = ${{ classLower }}Repository;
+    }
+
+    /**
+     *
+     * Summary: Retrieve all {{ classWordsPlural }} with pagination
+     *
+     * @param array|null $search
+     * @param int|null $perPage
+     * @return LengthAwarePaginator|Collection
+     * @throws Exception
+     */
+    public function index(array|null $search = null, int|null $perPage = null): LengthAwarePaginator|Collection
+    {
+        try {
+            return $this->{{ classLower }}Repository->index($search, $perPage);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching {{ classWordsPlural }}-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve a specific {{ classWords }} by ID
+     *
+     * @param int ${{ classLower }}Id
+     * @return {{ class }}|null
+     * @throws Exception
+     */
+    public function show(int ${{ classLower }}Id): {{ class }}|null
+    {
+        try {
+            return $this->{{ classLower }}Repository->show(${{ classLower }}Id);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching a {{ classWords }}-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Store a new {{ classWords }}
+     *
+     * @param array ${{ classLower }}Data
+     * @return {{ class }}
+     * @throws Exception
+     */
+    public function store(array ${{ classLower }}Data): {{ class }}
+    {
+        try {
+            ${{ classLower }}Data['is_active'] = ${{ classLower }}Data['is_active'] ?? {{ class }}Constant::ACTIVE;
+            ${{ classLower }}Data['created_by'] = Auth::id() ?? null;
+
+            return $this->{{ classLower }}Repository->store(${{ classLower }}Data);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while creating a {{ classWords }}-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Update the {{ classWords }}
+     *
+     * @param int ${{ classLower }}Id
+     * @param array ${{ classLower }}Data
+     * @return {{ class }}
+     * @throws Exception
+     */
+    public function update(int ${{ classLower }}Id, array ${{ classLower }}Data): {{ class }}
+    {
+        try {
+            ${{ classLower }}Data['is_active'] = ${{ classLower }}Data['is_active'] ?? {{ class }}Constant::ACTIVE;
+            ${{ classLower }}Data['updated_by'] = Auth::id() ?? null;
+
+            ${{ classLower }} = $this->{{ classLower }}Repository->show(${{ classLower }}Id);
+
+            return $this->{{ classLower }}Repository->update(${{ classLower }}, ${{ classLower }}Data);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while updating the {{ classWords }}-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Delete the {{ classWords }}
+     *
+     * @param int ${{ classLower }}Id
+     * @return bool
+     * @throws Exception
+     */
+    public function destroy(int ${{ classLower }}Id): bool
+    {
+        try {
+            ${{ classLower }} = $this->{{ classLower }}Repository->show(${{ classLower }}Id);
+
+            return $this->{{ classLower }}Repository->destroy(${{ classLower }});
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while deleting the {{ classWords }}-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+}

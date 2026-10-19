@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Http\Requests\{{ class }};
+
+use App\Constants\{{ class }}Constant;
+use App\Http\Requests\BaseRequest;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Validation\Rule;
+
+class Update{{ class }}Request extends BaseRequest
+{
+    /**
+     *
+     * Summary: Validation rules for updating a {{ classWords }}
+     *
+     * @return array<string, ValidationRule|array|string>
+     */
+    public function rules(): array
+    {
+        ${{ classLower }}Id = $this->route('{{ classLower }}Id');
+
+        return [
+            'is_active' => ['required', 'boolean', Rule::in([{{ class }}Constant::ACTIVE, {{ class }}Constant::INACTIVE])],
+        ];
+    }
+}

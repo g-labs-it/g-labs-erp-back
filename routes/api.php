@@ -1,0 +1,52 @@
+<?php
+
+use App\Http\Controllers\V1\Auth\AuthController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\V1\Role\RoleController;
+use App\Http\Controllers\V1\User\UserController;
+use App\Http\Controllers\V1\Permission\PermissionController;
+use App\Http\Controllers\V1\ActivityLog\ActivityLogController;
+
+Route::prefix('v1')->group(function () {
+    Route::prefix('auth')->group(function () {
+        Route::post('login', [AuthController::class, 'login']);
+        Route::post('register', [AuthController::class, 'register']);
+        Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+        Route::put('update-profile', [AuthController::class, 'updateProfile'])
+            ->middleware('auth:sanctum');
+        Route::put('change-password', [AuthController::class, 'changePassword'])
+            ->middleware('auth:sanctum');
+        Route::post('forgot-password', [AuthController::class, 'forgotPassword']);
+        Route::post('reset-password', [AuthController::class, 'resetPassword']);
+    });
+
+    Route::prefix('roles')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [RoleController::class, 'index']);
+        Route::get('{roleId}', [RoleController::class, 'show']);
+        Route::post('/', [RoleController::class, 'store']);
+        Route::put('{roleId}', [RoleController::class, 'update']);
+        Route::delete('{roleId}', [RoleController::class, 'destroy']);
+    });
+
+    Route::prefix('permissions')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [PermissionController::class, 'index']);
+        Route::get('{permissionId}', [PermissionController::class, 'show']);
+        Route::post('/', [PermissionController::class, 'store']);
+        Route::put('{permissionId}', [PermissionController::class, 'update']);
+        Route::delete('{permissionId}', [PermissionController::class, 'destroy']);
+    });
+
+    Route::prefix('users')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [UserController::class, 'index']);
+        Route::get('{userId}', [UserController::class, 'show']);
+        Route::post('/', [UserController::class, 'store']);
+        Route::put('{userId}', [UserController::class, 'update']);
+        Route::delete('{userId}', [UserController::class, 'destroy']);
+        Route::put('{userId}/reset-password', [UserController::class, 'resetPassword']);
+    });
+
+    Route::prefix('activity-logs')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ActivityLogController::class, 'index']);
+        Route::get('{activityLogId}', [ActivityLogController::class, 'show']);
+    });
+});
