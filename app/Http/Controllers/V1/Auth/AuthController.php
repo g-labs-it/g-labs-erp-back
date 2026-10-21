@@ -7,8 +7,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\ForgotPasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
-use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
+use App\Http\Requests\Auth\SwitchTenantRequest;
 use App\Http\Requests\Auth\UpdateProfileRequest;
 use App\Services\Auth\AuthService;
 use Exception;
@@ -60,42 +60,6 @@ class AuthController extends Controller
                 exception: $exception,
                 message: 'Something went wrong.',
                 statusCode: $exception->getCode() >= 400 && $exception->getCode() < 600 ? $exception->getCode() : 500
-            );
-        }
-    }
-
-    /**
-     *
-     * Summary: Register a new user
-     *
-     * @param RegisterRequest $request
-     * @return JsonResponse
-     * @throws Throwable
-     */
-    public function register(RegisterRequest $request): JsonResponse
-    {
-        try {
-            Log::info('User registration request received', [
-                'request_data' => $request->all(),
-            ]);
-
-            $registerResult = $this->authService->register($request->validated());
-
-            return $this->successResponse(
-                data: $registerResult,
-                message: 'User registered successfully.',
-                statusCode: 201
-            );
-
-        } catch (Exception $exception) {
-            ApiExceptionHelper::throw(
-                exception: $exception,
-                message: 'An error occurred while registering a user-(controller): '
-            );
-
-            return $this->errorResponse(
-                exception: $exception,
-                message: 'Something went wrong.'
             );
         }
     }
@@ -166,6 +130,43 @@ class AuthController extends Controller
             return $this->errorResponse(
                 exception: $exception,
                 message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Switch the tenant a platform-staff user is currently acting as (or clear it)
+     *
+     * @param SwitchTenantRequest $request
+     * @return JsonResponse
+     */
+    public function switchTenant(SwitchTenantRequest $request): JsonResponse
+    {
+        try {
+            Log::info('Switch tenant request received for user: ' . $request->user()->id, [
+                'request_data' => $request->all(),
+            ]);
+
+            $user = $this->authService->switchTenant($request->user(), $request->validated());
+
+            return $this->successResponse(
+                data: $user,
+                message: 'Active tenant switched successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while switching the active tenant-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: $exception->getMessage() === 'Only platform staff can switch tenant context.'
+                    ? $exception->getMessage()
+                    : 'Something went wrong.',
+                statusCode: $exception->getCode() >= 400 && $exception->getCode() < 600 ? $exception->getCode() : 500
             );
         }
     }

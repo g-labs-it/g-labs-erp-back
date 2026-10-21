@@ -23,7 +23,9 @@ class UserRepository
     public function index(array|null $search = null, int|null $perPage = null): LengthAwarePaginator|Collection
     {
         try {
-            $query = User::orderBy('id', 'DESC')->where('role', '!=', UserConstant::SUPER_ADMIN);
+            $query = User::with([
+                'tenant:id,code,name',
+            ])->orderBy('id', 'DESC')->where('role', '!=', UserConstant::SUPER_ADMIN);
 
             if ($search) {
                 foreach ($search as $filterKey => $filterValue) {
@@ -32,6 +34,14 @@ class UserRepository
                     }
 
                     switch ($filterKey) {
+                        case 'tenant_id':
+                            $query->where('tenant_id', '=', $filterValue);
+                            break;
+
+                        case 'platform_only':
+                            $query->whereNull('tenant_id');
+                            break;
+
                         case 'status':
                             $query->where('status', '=', $filterValue);
                             break;
@@ -102,6 +112,7 @@ class UserRepository
     {
         try {
             $user = new User();
+            $user->tenant_id = $userData['tenant_id'];
             $user->name = $userData['name'];
             $user->email = $userData['email'];
             $user->phone = $userData['phone'] ?? null;
@@ -137,15 +148,13 @@ class UserRepository
     public function update(User $user, array $userData): User
     {
         try {
-            $user->name = $userData['name'];
-            $user->email = $userData['email'];
-            $user->phone = $userData['phone'] ?? null;
-            $user->address = $userData['address'] ?? null;
-            if (isset($userData['profile_picture'])) {
-                $user->profile_picture = $userData['profile_picture'];
-            }
-            $user->status = $userData['status'];
-            $user->role = $userData['role'];
+            if (isset($userData['name'])) $user->name = $userData['name'];
+            if (isset($userData['email'])) $user->email = $userData['email'];
+            if (isset($userData['phone'])) $user->phone = $userData['phone'];
+            if (array_key_exists('address', $userData)) $user->address = $userData['address'];
+            if (isset($userData['profile_picture'])) $user->profile_picture = $userData['profile_picture'];
+            if (isset($userData['status'])) $user->status = $userData['status'];
+            if (isset($userData['role'])) $user->role = $userData['role'];
             $user->updated_by = $userData['updated_by'];
             $user->save();
 
