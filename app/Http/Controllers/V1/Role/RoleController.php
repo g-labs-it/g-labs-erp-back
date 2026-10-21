@@ -36,7 +36,7 @@ class RoleController extends Controller implements HasMiddleware
             new Middleware('permission:view role', only: ['index', 'show']),
             new Middleware('permission:create role', only: ['store']),
             new Middleware('permission:edit role', only: ['update']),
-            new Middleware('permission:delete role', only: ['delete']),
+            new Middleware('permission:delete role', only: ['destroy']),
         ];
     }
 

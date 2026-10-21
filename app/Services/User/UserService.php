@@ -9,6 +9,7 @@ use App\Repositories\User\UserRepository;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +40,14 @@ class UserService
     public function index(array|null $search = null, int|null $perPage = null): LengthAwarePaginator|Collection
     {
         try {
+            $actor = Auth::user();
+
+            if ($actor && !$actor->isPlatformStaff()) {
+                $search = $search ?? [];
+                $search['tenant_id'] = $actor->tenant_id;
+                unset($search['platform_only']);
+            }
+
             return $this->userRepository->index($search, $perPage);
 
         } catch (Exception $exception) {
@@ -62,7 +71,7 @@ class UserService
     public function show(int $userId): User|null
     {
         try {
-            return $this->userRepository->show($userId);
+            return $this->findForActor($userId);
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -90,6 +99,7 @@ class UserService
                 $userData['profile_picture'] = $path;
             }
 
+            $userData['tenant_id'] = $this->resolveTenantId($userData);
             $userData['status'] = $userData['status'] ?? UserConstant::STATUS_PENDING;
             $userData['created_by'] = Auth::id() ?? null;
 
@@ -137,7 +147,7 @@ class UserService
 
             DB::beginTransaction();
 
-            $user = $this->userRepository->show($userId);
+            $user = $this->findForActor($userId);
 
             $user = $this->userRepository->update($user, $userData);
 
@@ -170,7 +180,7 @@ class UserService
     public function destroy(int $userId): bool
     {
         try {
-            $user = $this->userRepository->show($userId);
+            $user = $this->findForActor($userId);
 
             return $this->userRepository->destroy($user);
 
@@ -196,7 +206,7 @@ class UserService
     public function resetPassword(int $userId, array $passwordData): void
     {
         try {
-            $user = $this->userRepository->show($userId);
+            $user = $this->findForActor($userId);
 
             $hashedPassword = Hash::make($passwordData['password']);
 
@@ -210,5 +220,44 @@ class UserService
 
             throw $exception;
         }
+    }
+
+    /**
+     *
+     * Summary: Resolve the tenant a new user belongs to - tenant staff can only create
+     * users in their own tenant, platform staff choose one (or none for platform users)
+     *
+     * @param array $userData
+     * @return int|null
+     */
+    private function resolveTenantId(array $userData): null|int
+    {
+        $actor = Auth::user();
+
+        if ($actor && !$actor->isPlatformStaff()) {
+            return $actor->tenant_id;
+        }
+
+        return $userData['tenant_id'] ?? null;
+    }
+
+    /**
+     *
+     * Summary: Fetch a user and ensure tenant staff can only reach users of their own tenant
+     *
+     * @param int $userId
+     * @return User
+     * @throws Exception
+     */
+    private function findForActor(int $userId): User
+    {
+        $user = $this->userRepository->show($userId);
+        $actor = Auth::user();
+
+        if ($actor && !$actor->isPlatformStaff() && (int)$user->tenant_id !== (int)$actor->tenant_id) {
+            throw new ModelNotFoundException('User not found for this tenant.');
+        }
+
+        return $user;
     }
 }

@@ -4,6 +4,7 @@ namespace App\Http\Requests\User;
 
 use App\Constants\UserConstant;
 use App\Http\Requests\BaseRequest;
+use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
 
@@ -18,6 +19,7 @@ class UpdateUserRequest extends BaseRequest
     public function rules(): array
     {
         $userId = $this->route('userId');
+        $tenantId = User::whereKey($userId)->value('tenant_id');
 
         return [
             'name' => ['required', 'string', 'max:255'],
@@ -41,7 +43,12 @@ class UpdateUserRequest extends BaseRequest
                 'string',
                 Rule::in([UserConstant::STATUS_APPROVED, UserConstant::STATUS_PENDING, UserConstant::STATUS_DELETED]),
             ],
-            'role' => ['required', 'string', Rule::exists('roles', 'name')],
+            'role' => [
+                'required',
+                'string',
+                Rule::in(UserConstant::assignableRoles($this->user(), $tenantId)),
+                Rule::exists('roles', 'name'),
+            ],
         ];
     }
 }

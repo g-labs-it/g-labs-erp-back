@@ -17,7 +17,11 @@ class StoreUserRequest extends BaseRequest
      */
     public function rules(): array
     {
+        $actor = $this->user();
+        $tenantId = $actor->isPlatformStaff() ? $this->input('tenant_id') : $actor->tenant_id;
+
         return [
+            'tenant_id' => ['nullable', 'integer', Rule::exists('tenants', 'id')->whereNull('deleted_at')],
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', Rule::unique('users', 'email')],
             'phone' => ['required', 'string', 'digits:10', Rule::unique('users', 'phone')],
@@ -29,7 +33,12 @@ class StoreUserRequest extends BaseRequest
                 'string',
                 Rule::in([UserConstant::STATUS_APPROVED, UserConstant::STATUS_PENDING, UserConstant::STATUS_DELETED]),
             ],
-            'role' => ['required', 'string', Rule::exists('roles', 'name')],
+            'role' => [
+                'required',
+                'string',
+                Rule::in(UserConstant::assignableRoles($actor, $tenantId)),
+                Rule::exists('roles', 'name'),
+            ],
         ];
     }
 }

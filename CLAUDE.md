@@ -23,7 +23,7 @@ Seeded login (from `RolePermissionSeeder`): `manager@glabs.lk` / `123123` — `M
 
 This backend (and its database) runs inside Docker containers via Laravel Sail. Do not assume a bare-metal PHP/MySQL setup.
 
-- Start the stack: `./vendor/bin/sail up -d`
+- Start the stack: `./vendor/bin/sail up -d` — `.env` has no `APP_PORT`, and the `sail` script then defaults it to `80`; use `APP_PORT=8032 ./vendor/bin/sail up -d` (or add `APP_PORT=8032` to `.env`) so the API stays on the port the frontend expects
 - Stop the stack: `./vendor/bin/sail down`
 - Run artisan commands inside the container: `./vendor/bin/sail artisan <command>` (e.g. `./vendor/bin/sail artisan make:crud Product`)
 - Run composer inside the container: `./vendor/bin/sail composer <command>`
@@ -189,11 +189,21 @@ Keep the trailing `: ` and the layer suffix in parentheses exactly as shown — 
 
 Laravel Sanctum issues a plain-text personal access token on login (`AuthService::login`); all prior tokens for the user are revoked (`$user->tokens()->delete()`) before the new one is issued. Role names and flattened permission names are attached to the user object before it's returned (`$user->setAttribute('role', $user->getRoleNames())`, `$user->setAttribute('all_permissions', $user->getAllPermissions()->pluck('name'))`) — the frontend reads these two fields directly off the response payload. Successful logins are recorded via `activity('auth')->causedBy($user)->log(...)`. Forgot/reset password uses Laravel's `Password` broker with the email sent from a queued job (`QUEUE_CONNECTION=database`, so a queue worker must be running).
 
-Authorization uses `spatie/laravel-permission`. `AppServiceProvider::boot()` registers a global `Gate::before` that grants the `Super-Admin` role (`App\Constants\UserConstant::SUPER_ADMIN`) every ability unconditionally, bypassing permission middleware entirely. Other roles: `Admin`, `Manager`, `User`. The user's primary role name is also denormalized onto `users.role` (used for filtering in `UserRepository`). Permission strings follow an `"<action> <entity words>"` convention (e.g. `view user`, `delete role`, `view activity log`, `view dashboard`) and are enforced via controller `HasMiddleware::middleware()` — never with in-method `Gate`/`can()` checks. The sibling frontend project (`giftery-erp-front`) must gate the corresponding page/action with a matching `usePermission`/`PermissionRoute` check whenever a new permission string is introduced here.
+Authorization uses `spatie/laravel-permission`. `AppServiceProvider::boot()` registers a global `Gate::before` that grants the `Super-Admin` role (`App\Constants\UserConstant::SUPER_ADMIN`) every ability unconditionally, bypassing permission middleware entirely. Platform roles: `Super-Admin`, `Admin`; tenant roles: `Owner`, `Manager`, `Staff` (`UserConstant::PLATFORM_ROLES` / `TENANT_ROLES`). Roles and permissions are global (Spatie `teams` is off), so tenant roles must never be seeded with platform-only permissions (tenants, role/permission management). The user's primary role name is also denormalized onto `users.role` (used for filtering in `UserRepository`). Permission strings follow an `"<action> <entity words>"` convention (e.g. `view user`, `delete role`, `view activity log`, `view dashboard`) and are enforced via controller `HasMiddleware::middleware()` — never with in-method `Gate`/`can()` checks. The sibling frontend project (`giftery-erp-front`) must gate the corresponding page/action with a matching `usePermission`/`PermissionRoute` check whenever a new permission string is introduced here.
 
-Known issues to be aware of (fix when touching these files):
-- `RoleController` and `UserController` attach the delete permission to `only: ['delete']`, but the action is `destroy` — so delete is currently ungated. The stub and `PermissionController` correctly use `'destroy'`.
-- `RoleRepository::index` excludes `'super-admin'`, but the actual role name is `Super-Admin` (use `UserConstant::SUPER_ADMIN`, as `UserRepository` does).
+## Multi-tenancy (SaaS)
+
+Every business record belongs to a tenant (`tenants` table, `Tenant` model, code `TNT-xxxxx`). There is no global scope or trait — scoping is explicit, following `auto-care-pro-back`:
+
+- `users.tenant_id` — the user's home tenant; `null` means **platform staff** (`User::isPlatformStaff()`).
+- `users.active_tenant_id` — the tenant a platform-staff user has switched to via `PUT /auth/switch-tenant` (cleared on logout). Tenant staff get a 403 from that endpoint.
+- `User::effectiveTenantId()` returns `tenant_id ?? active_tenant_id` — use it in Services to resolve the tenant; never trust a `tenant_id` sent by a tenant-staff client.
+- Tenant-owned tables carry a `tenant_id` FK (`cascadeOnDelete`), and codes are unique per tenant (`unique(['tenant_id', 'code'])`).
+- Services force `$search['tenant_id']` in `index()` and verify ownership after `show()` (throw `ModelNotFoundException` on mismatch) — see `UserService::findForActor()` / `resolveTenantId()`.
+- Creating a tenant (`TenantService::store`) also creates its `Owner` user in the same transaction. Logins for users of a tenant whose `status` isn't `ACTIVE` are rejected in `AuthRepository::attemptLogin()`.
+- `UserConstant::assignableRoles()` restricts which roles can be assigned: tenant users only get tenant roles, platform users only platform roles, and only a `Super-Admin` may grant `Super-Admin`.
+
+There is no public self-registration endpoint — tenants and their owners are created by platform staff.
 
 ## Routes
 

@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Auth;
 
+use App\Constants\TenantConstant;
 use App\Constants\UserConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Models\User;
@@ -34,49 +35,18 @@ class AuthRepository
                 throw new Exception('Your account is not approved. Please contact the administrator.', 403);
             }
 
+            if (!$user->isPlatformStaff() && $user->tenant?->status !== TenantConstant::STATUS_ACTIVE) {
+                Auth::logout();
+
+                throw new Exception('Your business account is not active. Please contact the administrator.', 403);
+            }
+
             return $user;
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while attempting login-(repository): '
-            );
-
-            throw $exception;
-        }
-    }
-
-    /**
-     *
-     * Summary: Register a new user
-     *
-     * @param array $registerData
-     * @return User
-     * @throws Exception
-     */
-    public function register(array $registerData): User
-    {
-        try {
-            $user = new User();
-            $user->name = $registerData['name'];
-            $user->email = $registerData['email'];
-            $user->phone = $registerData['phone'] ?? null;
-            $user->password = $registerData['password'];
-            $user->address = $profileData['address'] ?? null;
-            if (isset($profileData['profile_picture'])) {
-                $user->profile_picture = $profileData['profile_picture'];
-            }
-            $user->status = $registerData['status'];
-            $user->role = $registerData['role'];
-            $user->created_by = $registerData['created_by'];
-            $user->save();
-
-            return $user;
-
-        } catch (Exception $exception) {
-            ApiExceptionHelper::throw(
-                exception: $exception,
-                message: 'An error occurred while registering a user-(repository): '
             );
 
             throw $exception;
@@ -95,6 +65,11 @@ class AuthRepository
     {
         try {
             $user->currentAccessToken()?->delete();
+
+            if ($user->active_tenant_id !== null) {
+                $user->active_tenant_id = null;
+                $user->save();
+            }
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -133,6 +108,33 @@ class AuthRepository
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while updating the user profile-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Switch the tenant a platform-staff user is currently acting as (or clear it)
+     *
+     * @param User $user
+     * @param int|null $tenantId
+     * @return User
+     * @throws Exception
+     */
+    public function switchTenant(User $user, null|int $tenantId): User
+    {
+        try {
+            $user->active_tenant_id = $tenantId;
+            $user->save();
+
+            return $user;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while switching the active tenant-(repository): '
             );
 
             throw $exception;
