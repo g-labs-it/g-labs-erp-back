@@ -1,47 +1,228 @@
-<laravel-boost-guidelines>
-# Laravel Application
+# CLAUDE.md
 
-This repository contains a Laravel application. Complete the following setup before working on the user's request.
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Prerequisites
+## Commands
 
-Verify that PHP and Composer are available:
-
-```sh
-php -v
-composer -V
+```bash
+composer setup          # first-time: install, .env, key:generate, migrate, front assets
+composer dev             # php artisan dev (serve + queue + logs + vite)
+composer test            # config:clear + php artisan test
+php artisan test --filter=TestName     # run a single test
+php artisan test tests/Feature/Path/To/FooTest.php
+php artisan migrate --seed
+php artisan make:crud EntityName       # see "Adding a new resource" below
+./vendor/bin/pint        # code style (Pint, PSR-12 default — no pint.json)
 ```
 
-If either command is unavailable, detect the user's operating system and install the prerequisites with the appropriate command:
+Local DB runs via Laravel Sail (`compose.yaml`): MySQL 8.4, API on port `8032` (`APP_PORT`), DB forwarded on `3417` (`FORWARD_DB_PORT`), Vite HMR forwarded on `5195`. `.env` points `DB_CONNECTION=mysql` at the `mysql` sail service (`DB_HOST=mysql`, db `giftery_erp`). `.env.example` still defaults to `sqlite`; don't assume that's what's actually configured — check `.env`.
 
-macOS:
+Seeded login (from `RolePermissionSeeder`): `manager@glabs.lk` / `123123` — `Manager` role with every permission. A Postman collection lives at `laravel-starter-guide.postman_collection.json`.
 
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/mac/8.5)"
+## Docker
+
+This backend (and its database) runs inside Docker containers via Laravel Sail. Do not assume a bare-metal PHP/MySQL setup.
+
+- Start the stack: `./vendor/bin/sail up -d`
+- Stop the stack: `./vendor/bin/sail down`
+- Run artisan commands inside the container: `./vendor/bin/sail artisan <command>` (e.g. `./vendor/bin/sail artisan make:crud Product`)
+- Run composer inside the container: `./vendor/bin/sail composer <command>`
+- Run tests inside the container: `./vendor/bin/sail test` or `./vendor/bin/sail artisan test`
+- Tail logs: `./vendor/bin/sail artisan pail`
+- When suggesting any `php artisan ...` / `composer ...` command, prefer the `sail` equivalent unless the user confirms they're running outside Docker.
+
+## Architecture: Controller → Service → Repository → Model
+
+Every resource follows the same four-layer pattern, namespaced by entity under `app/Http/Controllers/V1/<Entity>`, `app/Services/<Entity>`, `app/Repositories/<Entity>`:
+
+- **Controller** — thin HTTP layer. Wraps every action in `try/catch`, delegates to the Service, and returns via `successResponse()` / `errorResponse()` (from `ApiResponseTrait`, used by the base `Controller`). Route-level authorization is declared via `HasMiddleware::middleware()` returning `permission:<name>` middleware per action (Spatie permissions, e.g. `'permission:edit user'`), not in-method checks.
+- **Service** — business logic: sets `created_by`/`updated_by` from `Auth::id()`, owns DB transactions (`DB::beginTransaction()` / `DB::commit()`, with `ApiExceptionHelper::rollback()` in the catch), syncs roles/permissions (`syncRoles`, `syncPermissions`), dispatches jobs (e.g. `SendPasswordResetEmailJob`), and orchestrates the Repository. Also wraps calls in `try/catch` and logs through `ApiExceptionHelper::throw()` (`app/Helpers/ApiExceptionHelper.php`) before rethrowing, so the controller's catch block produces the final response.
+- **Repository** — all Eloquent query building (search/filter `switch` statements, eager loading, pagination) lives here, not in the Service or Controller. `index()` returns a plain `Collection` when `$perPage` is `null` and a paginator otherwise.
+- **Model** — plain Eloquent models under `app/Models`. Fillable fields are declared via the `#[Fillable([...])]` PHP attribute (and hidden ones via `#[Hidden([...])]`), not the `$fillable` property (see `app/Models/User.php`). Business models use `SoftDeletes`; auditable ones also use Spatie's `LogsActivity` with a `getActivitylogOptions()` override (`logFillable()->logOnlyDirty()->dontLogEmptyChanges()->useLogName('<module>')`).
+
+Form validation lives in `app/Http/Requests/<Entity>/Store<Entity>Request.php` and `Update<Entity>Request.php`, extending `App\Http\Requests\BaseRequest` (which logs failures and returns a 422 `{status: "failed", message, errors, timestamp}` envelope). Per-entity constants (statuses, enums) live in `app/Constants/<Entity>Constant.php`. Multi-value service results use DTOs in `app/DTOs/<Entity>/` (e.g. `LoginResultDto`). Cross-cutting response shape helpers live in `app/Traits/ApiResponseTrait.php` (`{status, message, data, timestamp}`; errors add `errors`).
+
+`RequestLogger` middleware is appended globally (`bootstrap/app.php`), and exceptions render as JSON for `api/*`.
+
+## Adding a new resource
+
+Always scaffold new resources with the custom command — never hand-write a CRUD stack from scratch:
+
+```bash
+./vendor/bin/sail artisan make:crud EntityName
 ```
 
-Windows PowerShell:
+(see `app/Console/Commands/MakeCrudCommand.php`, stubs in `stubs/crud/*.stub`)
 
-```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.ServicePointManager]::SecurityProtocol -bor 3072; iex ((New-Object System.Net.WebClient).DownloadString('https://php.new/install/windows/8.5'))
+This generates, per entity, following the naming convention `<Entity>Controller`, `<Entity>Service`, `<Entity>Repository`, `<Entity>` (model), `Store<Entity>Request`, `Update<Entity>Request` (see `app/Http/Controllers/V1/User/`, `app/Services/User/`, `app/Repositories/User/` for a complete, already-built reference implementation of this pattern):
+
+- Model (with `#[Fillable(['is_active', 'created_by', 'updated_by'])]`, `SoftDeletes`, and an `is_active` int cast — extend as needed)
+- Constant (`ACTIVE = 1`, `INACTIVE = 0`)
+- Controller (already wired with `HasMiddleware` and `permission:view|create|edit|delete <entity words>` per action)
+- Service
+- Repository
+- Store/Update Form Requests
+- A timestamped migration stub in `database/migrations/`
+- A route group appended to `routes/api.php` under `Route::prefix('<entity-kebab-plural>')->middleware('auth:sanctum')`
+
+After running it:
+1. Add migration columns.
+2. Fill in Repository store/update field assignments (the generated stub only wires `is_active`, `created_by`, `updated_by`).
+3. Add Form Request validation rules.
+4. Add the four `view/create/edit/delete <entity words>` permission strings to the `$permissions` array in `database/seeders/RolePermissionSeeder.php` — permissions are not created automatically, and requests will 403 until they exist.
+5. **Delete any generated file that isn't actually needed for this entity** (e.g. if it doesn't need its own Constant file because it reuses shared status constants) — don't leave unused scaffold files in the codebase.
+6. There's also `php artisan remove:crud EntityName [--force]` to reverse a scaffold.
+
+Generated controller/service/repository methods come pre-wrapped in the standard try/catch + logging pattern — keep that structure rather than simplifying it away.
+
+## Code style — named-argument calls always break one-per-line
+
+There's no `pint.json` / `.php-cs-fixer` config in this repo (Pint runs with its PSR-12 default), but the codebase consistently keeps lines under ~120 characters and — more importantly — **any call using named arguments is always broken one argument per line**, even when it would comfortably fit on one line. Apply this to `successResponse()`, `errorResponse()`, `ApiExceptionHelper::throw()`/`::rollback()`, DTO constructors, and any other named-argument call you write:
+
+```php
+return $this->successResponse(
+    data: $roles,
+    message: 'Roles retrieved successfully.'
+);
 ```
 
-Linux:
-
-```sh
-/bin/bash -c "$(curl -fsSL https://php.new/install/linux/8.5)"
+```php
+ApiExceptionHelper::throw(
+    exception: $exception,
+    message: 'An error occurred while fetching roles-(controller): '
+);
 ```
 
-After installation, ask the user to restart their terminal. If the agent needs the restarted shell to continue, ask the user to reopen their terminal and rerun their original prompt.
+Eloquent `with([...])` eager-load lists in Repositories are also always broken one relation per line, closing paren-and-chain on its own line:
 
-## Agent Setup
-
-Install Laravel Boost from the application root before making application changes:
-
-```sh
-composer require laravel/boost --dev
-php artisan boost:install
+```php
+$query = Product::with([
+    'createdBy:id,name', 'updatedBy:id,name',
+])->orderBy('id', 'DESC');
 ```
 
-Boost replaces these bootstrap instructions with guidelines tailored to the application. After installation, read `AGENTS.md` again and continue with the user's original request using the generated guidelines.
-</laravel-boost-guidelines>
+## Naming convention
+
+Always use `<Entity>Controller`, `<Entity>Service`, `<Entity>Repository`, and `<Entity>` (bare, singular) for the model — no suffixes/prefixes beyond that. Example for the existing `User` entity:
+
+- `UserController`
+- `UserService`
+- `UserRepository`
+- `User` (model)
+- `StoreUserRequest` / `UpdateUserRequest`
+- `UserConstant`
+
+## Method parameter naming
+
+Service and Repository `store`/`update` methods take a single `array $<entity>Data` parameter — not `$data`, not `$attributes`, not the request object itself:
+
+```php
+public function store(array $roleData): Role
+```
+
+```php
+public function update(int $roleId, array $roleData): Role
+```
+
+`index()` methods take `array|null $search = null, int|null $perPage = null`; `show`/`update`/`destroy` take `int $<entity>Id` (or the hydrated model in the Repository's `update`/`destroy`, e.g. `update(Role $role, array $roleData)`). Controllers build `$search` with `$request->only([...])` and read `per_page` from the request.
+
+Constructor injection uses an explicit typed property plus assignment (not constructor promotion):
+
+```php
+protected RoleService $roleService;
+
+/**
+ * @param RoleService $roleService
+ */
+public function __construct(RoleService $roleService)
+{
+    $this->roleService = $roleService;
+}
+```
+
+## Docblock pattern — every public method, every layer
+
+Every public method (Controller, Service, Repository, Request) uses this exact docblock shape — blank line after the opening `/**`, one `Summary:` line, blank line, then `@param`/`@return`/`@throws`:
+
+```php
+/**
+ *
+ * Summary: Validation rules for creating a role
+ *
+ * @return array<string, ValidationRule|array|string>
+ */
+public function rules(): array
+{
+    return [
+        // ...
+    ];
+}
+```
+
+Use statements in a Store/Update Request follow this order: entity Constant → `BaseRequest` → framework validation contracts → `Rule`:
+
+```php
+use App\Constants\ProductConstant;
+use App\Http\Requests\BaseRequest;
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Validation\Rule;
+```
+
+## Error message pattern
+
+`ApiExceptionHelper::throw()` / `::rollback()` messages follow: `'An error occurred while <verb>ing a <entity>-(<layer>): '`, where `<layer>` is literally `repository`, `service`, or `controller` depending on which layer's catch block is logging it:
+
+```php
+// Repository layer
+message: 'An error occurred while creating a role-(repository): '
+
+// Service layer
+message: 'An error occurred while creating a role-(service): '
+
+// Controller layer
+message: 'An error occurred while creating a role-(controller): '
+```
+
+Keep the trailing `: ` and the layer suffix in parentheses exactly as shown — this is how logs are grep-able by layer. Plural-entity actions (`index`) use `<entities>` instead of `a <entity>` (e.g. `'An error occurred while fetching roles-(controller): '`); `update`/`destroy` use `the <entity>`. The user-facing `errorResponse()` message stays generic (`'Something went wrong.'`).
+
+## Auth & permissions
+
+Laravel Sanctum issues a plain-text personal access token on login (`AuthService::login`); all prior tokens for the user are revoked (`$user->tokens()->delete()`) before the new one is issued. Role names and flattened permission names are attached to the user object before it's returned (`$user->setAttribute('role', $user->getRoleNames())`, `$user->setAttribute('all_permissions', $user->getAllPermissions()->pluck('name'))`) — the frontend reads these two fields directly off the response payload. Successful logins are recorded via `activity('auth')->causedBy($user)->log(...)`. Forgot/reset password uses Laravel's `Password` broker with the email sent from a queued job (`QUEUE_CONNECTION=database`, so a queue worker must be running).
+
+Authorization uses `spatie/laravel-permission`. `AppServiceProvider::boot()` registers a global `Gate::before` that grants the `Super-Admin` role (`App\Constants\UserConstant::SUPER_ADMIN`) every ability unconditionally, bypassing permission middleware entirely. Other roles: `Admin`, `Manager`, `User`. The user's primary role name is also denormalized onto `users.role` (used for filtering in `UserRepository`). Permission strings follow an `"<action> <entity words>"` convention (e.g. `view user`, `delete role`, `view activity log`, `view dashboard`) and are enforced via controller `HasMiddleware::middleware()` — never with in-method `Gate`/`can()` checks. The sibling frontend project (`giftery-erp-front`) must gate the corresponding page/action with a matching `usePermission`/`PermissionRoute` check whenever a new permission string is introduced here.
+
+Known issues to be aware of (fix when touching these files):
+- `RoleController` and `UserController` attach the delete permission to `only: ['delete']`, but the action is `destroy` — so delete is currently ungated. The stub and `PermissionController` correctly use `'destroy'`.
+- `RoleRepository::index` excludes `'super-admin'`, but the actual role name is `Super-Admin` (use `UserConstant::SUPER_ADMIN`, as `UserRepository` does).
+
+## Routes
+
+All API routes are versioned under `routes/api.php` → `Route::prefix('v1')`, grouped by resource, standard REST (`index`/`show`/`store`/`update`/`destroy`) plus occasional resource-specific actions (e.g. `users/{userId}/reset-password`, `auth/*` endpoints). Activity logs are read-only (`index`/`show`).
+
+Each resource gets its own `Route::prefix('<entities>')->middleware('auth:sanctum')->group(function () { ... })` block. Route parameters are **not** the generic `{id}` — they're named `{<entity>Id}` (camelCase, entity-specific), matching the controller method's typed parameter name:
+
+```php
+Route::prefix('roles')->middleware('auth:sanctum')->group(function () {
+    Route::get('/', [RoleController::class, 'index']);
+    Route::get('{roleId}', [RoleController::class, 'show']);
+    Route::post('/', [RoleController::class, 'store']);
+    Route::put('{roleId}', [RoleController::class, 'update']);
+    Route::delete('{roleId}', [RoleController::class, 'destroy']);
+});
+```
+
+`make:crud` appends this exact block automatically for a new entity (swapping in the kebab-plural prefix, controller, and `{<entity>Id}` param) — the group only carries `auth:sanctum`; per-action `permission:` middleware lives on the controller itself (see "Auth & permissions"), not in the route file.
+
+## Commit style
+
+Conventional Commits with a scope matching the entity/module, e.g.:
+
+```
+feat(product): implement product module - Create `Product` model and migration. - Add `ProductController` with complete CRUD API endpoints. - Implement `ProductService` and `ProductRepository`. - Add form request validation classes (Store/Update). - Register product routes in `routes/api.php`.
+```
+
+```
+fix(role): gate role deletion with delete permission
+```
+
+Prefer `feat(<module>): <summary>` / `fix(<module>): <summary>`, scope in lower-kebab or lower-space entity name matching the module you touched.
