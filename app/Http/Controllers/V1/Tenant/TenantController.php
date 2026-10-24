@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Tenant;
 
+use App\Constants\LogConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Tenant\StoreTenantRequest;
@@ -115,7 +116,7 @@ class TenantController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Store request received for tenant', [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $tenant = $this->tenantService->store($request->validated());
@@ -152,7 +153,7 @@ class TenantController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Update request received for tenant: ' . $tenantId, [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $tenant = $this->tenantService->update($tenantId, $request->validated());

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Constants\LogConstant;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
@@ -23,8 +24,8 @@ class RequestLogger
             'method' => $request->method(),
             'url' => $request->fullUrl(),
             'ip' => $request->ip(),
-            'headers' => $request->header(),
-            'input' => $request->all(),
+            'headers' => collect($request->header())->except(LogConstant::SENSITIVE_HEADERS)->all(),
+            'input' => $request->except(LogConstant::SENSITIVE_FIELDS),
         ]);
 
         return $next($request);

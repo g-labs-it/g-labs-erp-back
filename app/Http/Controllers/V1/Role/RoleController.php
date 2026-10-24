@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Role;
 
+use App\Constants\LogConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Role\StoreRoleRequest;
@@ -115,7 +116,7 @@ class RoleController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Store request received for role', [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $role = $this->roleService->store($request->validated());
@@ -152,7 +153,7 @@ class RoleController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Update request received for role: ' . $roleId, [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $role = $this->roleService->update($roleId, $request->validated());

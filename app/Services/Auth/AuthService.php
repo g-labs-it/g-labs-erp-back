@@ -11,8 +11,8 @@ use Exception;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Password;
-use Throwable;
 
 class AuthService
 {
@@ -38,8 +38,6 @@ class AuthService
     {
         try {
             $user = $this->authRepository->attemptLogin($loginData);
-
-            $user->tokens()->delete();
 
             $user->setAttribute('role', $user->getRoleNames());
             $user->setAttribute('all_permissions', $user->getAllPermissions()->pluck('name'));
@@ -201,7 +199,9 @@ class AuthService
             $user = $this->authRepository->findByEmail($email);
 
             if (!$user) {
-                throw new Exception('User not found.', 404);
+                Log::info('Password reset requested for unknown email');
+
+                return;
             }
 
             $token = Password::createToken($user);
@@ -236,7 +236,7 @@ class AuthService
             $user = $this->authRepository->findByEmail($resetData['email']);
 
             if (!$user) {
-                throw new Exception('User not found.', 404);
+                throw new Exception('Invalid or expired password reset token.', 422);
             }
 
             $status = Password::reset(

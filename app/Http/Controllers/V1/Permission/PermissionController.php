@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\Permission;
 
+use App\Constants\LogConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Permission\StorePermissionRequest;
@@ -115,7 +116,7 @@ class PermissionController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Store request received for permission', [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $permission = $this->permissionService->store($request->validated());
@@ -152,7 +153,7 @@ class PermissionController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Update request received for permission: ' . $permissionId, [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $permission = $this->permissionService->update($permissionId, $request->validated());

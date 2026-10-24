@@ -5,6 +5,7 @@ namespace App\Traits;
 use App\Constants\MessageConstant;
 use Exception;
 use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
 
@@ -61,13 +62,18 @@ trait ApiResponseTrait
         int                        $statusCode = 500
     ): JsonResponse
     {
+        if ($exception instanceof ModelNotFoundException) {
+            $statusCode = 404;
+            $message = MessageConstant::NOT_FOUND_RESPONSE_MESSAGE;
+        }
+
         $response = [
             'status' => 'error',
             'message' => $message,
             'timestamp' => now()->toDateTimeString(),
         ];
 
-        if ($exception !== null) {
+        if ($exception !== null && ($statusCode < 500 || config('app.debug'))) {
             $response['errors'] = $exception->getMessage();
         }
 

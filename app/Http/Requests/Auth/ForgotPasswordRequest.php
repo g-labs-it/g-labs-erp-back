@@ -4,7 +4,6 @@ namespace App\Http\Requests\Auth;
 
 use App\Http\Requests\BaseRequest;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Validation\Rule;
 
 class ForgotPasswordRequest extends BaseRequest
 {
@@ -17,7 +16,7 @@ class ForgotPasswordRequest extends BaseRequest
     public function rules(): array
     {
         return [
-            'email' => ['required', 'string', 'email', Rule::exists('users', 'email')],
+            'email' => ['required', 'string', 'email'],
         ];
     }
 }

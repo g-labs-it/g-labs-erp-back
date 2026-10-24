@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\V1\Auth;
 
+use App\Constants\LogConstant;
+use App\Constants\MessageConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ChangePasswordRequest;
@@ -15,7 +17,6 @@ use Exception;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
-use Throwable;
 
 class AuthController extends Controller
 {
@@ -40,7 +41,7 @@ class AuthController extends Controller
     {
         try {
             Log::info('User login request received', [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $loginResult = $this->authService->login($request->validated());
@@ -75,7 +76,7 @@ class AuthController extends Controller
     {
         try {
             Log::info('User logout request received', [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $this->authService->logout($request->user());
@@ -108,7 +109,7 @@ class AuthController extends Controller
     {
         try {
             Log::info('Update profile request received for user: ' . $request->user()->id, [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $user = $this->authService->updateProfile($request->user(), $request->validated());
@@ -145,7 +146,7 @@ class AuthController extends Controller
     {
         try {
             Log::info('Switch tenant request received for user: ' . $request->user()->id, [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $user = $this->authService->switchTenant($request->user(), $request->validated());
@@ -182,7 +183,7 @@ class AuthController extends Controller
     {
         try {
             Log::info('Change Password request received for user: ' . $request->user()->id, [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $this->authService->changePassword($request->user(), $request->validated());
@@ -223,7 +224,7 @@ class AuthController extends Controller
             $this->authService->forgotPassword($request->email);
 
             return $this->successResponse(
-                message: 'Password reset token sent to your email.'
+                message: MessageConstant::PASSWORD_RESET_LINK_SENT_MESSAGE
             );
 
         } catch (Exception $exception) {
