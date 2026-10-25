@@ -62,11 +62,7 @@ class TenantSettingService
 
             $tenantSettingData['updated_by'] = Auth::id() ?? null;
 
-            $tenantSetting = $this->tenantSettingRepository->update($tenantSetting, $tenantSettingData);
-
-            $tenantSetting->load('updatedBy:id,name');
-
-            return $tenantSetting;
+            return $this->tenantSettingRepository->update($tenantSetting, $tenantSettingData);
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(

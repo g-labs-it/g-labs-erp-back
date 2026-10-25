@@ -110,6 +110,17 @@ class Tenant extends Model
 
     /**
      *
+     * Summary: Get the customers of this tenant
+     *
+     * @return HasMany
+     */
+    public function customers(): HasMany
+    {
+        return $this->hasMany(Customer::class);
+    }
+
+    /**
+     *
      * Summary: Get the settings for this tenant
      *
      * @return HasOne
