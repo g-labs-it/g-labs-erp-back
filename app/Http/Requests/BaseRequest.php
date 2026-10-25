@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Constants\LogConstant;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Contracts\Validation\Validator;
@@ -33,7 +34,7 @@ class BaseRequest extends FormRequest
         Log::error('Validation failed', [
             'request_class' => static::class,
             'controller_action' => $this->route()->getActionName(),
-            'request_data' => $this->all(),
+            'request_data' => $this->except(LogConstant::SENSITIVE_FIELDS),
             'validation_errors' => $validator->errors()->all(),
             'user_id' => auth()->id() ?? null,
             'timestamp' => now()->toDateTimeString(),

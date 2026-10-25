@@ -110,6 +110,28 @@ class Tenant extends Model
 
     /**
      *
+     * Summary: Get the settings for this tenant
+     *
+     * @return HasOne
+     */
+    public function setting(): HasOne
+    {
+        return $this->hasOne(TenantSetting::class);
+    }
+
+    /**
+     *
+     * Summary: Get the third-party integrations configured for this tenant
+     *
+     * @return HasMany
+     */
+    public function integrations(): HasMany
+    {
+        return $this->hasMany(TenantIntegration::class);
+    }
+
+    /**
+     *
      * Summary: Get the user who created this tenant
      *
      * @return BelongsTo
