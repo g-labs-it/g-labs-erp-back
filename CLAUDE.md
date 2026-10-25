@@ -212,6 +212,10 @@ Every business record belongs to a tenant (`tenants` table, `Tenant` model, code
 - **`tenant_settings`** holds one row per tenant (currently currency and timezone). It is created with defaults on first read. The routes are `GET`/`PUT /tenant-settings` with no ID in the URL.
 - **`tenant_integrations`** stores per-tenant third-party credentials (courier, SMS, WhatsApp and SMTP email providers, listed in `TenantIntegrationConstant`). `credentials` is cast `encrypted:array` and `#[Hidden]`, and the API returns only `configured_credentials` (the names of the saved fields). An empty credential on update keeps the saved value. The activity log records only `provider`, `settings` and `is_active`, and `credentials` is in `LogConstant::SENSITIVE_FIELDS`. Add a new provider's fields to `CREDENTIAL_FIELDS` (secrets) and `SETTING_FIELDS` (non-secret). The requests build their rules from these lists and reject unknown keys. Settings that need more than an optional string (e.g. the SMTP port and from address) get rules in `TenantIntegrationConstant::settingRules()`. Never read integration credentials from `env()`; they belong to the tenant.
 
+### Phone numbers
+
+Store phone numbers in the local 10-digit format (`0771234567`). Form requests normalize input in `prepareForValidation()` with `PhoneNumberHelper::normalize()` (`app/Helpers/PhoneNumberHelper.php`). It accepts `077 123 4567`, `771234567` and `+94771234567`, so validation and duplicate checks always see the normalized value. Phone search normalizes the search term the same way. Convert with `PhoneNumberHelper::toInternational()` (`94771234567`) only when calling SMS or WhatsApp. Customer phones are unique among a tenant's non-deleted customers. That rule lives in a `Rule::unique(...)->whereNull('deleted_at')` validation, not a DB unique index, so a deleted customer's number can be reused.
+
 There is no public self-registration endpoint — tenants and their owners are created by platform staff.
 
 ## Routes
