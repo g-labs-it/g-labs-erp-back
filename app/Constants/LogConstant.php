@@ -9,6 +9,7 @@ class LogConstant
         'password_confirmation',
         'current_password',
         'token',
+        'credentials',
     ];
 
     const array SENSITIVE_HEADERS = [

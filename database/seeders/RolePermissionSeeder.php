@@ -45,6 +45,14 @@ class RolePermissionSeeder extends Seeder
             'edit tenant',
             'delete tenant',
 
+            // Business Settings
+            'view tenant setting',
+            'edit tenant setting',
+            'view tenant integration',
+            'create tenant integration',
+            'edit tenant integration',
+            'delete tenant integration',
+
             // Dashboard
             'view dashboard',
         ];
@@ -66,10 +74,17 @@ class RolePermissionSeeder extends Seeder
             'edit user',
             'delete user',
             'view role',
+            'view tenant setting',
+            'edit tenant setting',
+            'view tenant integration',
+            'create tenant integration',
+            'edit tenant integration',
+            'delete tenant integration',
             'view dashboard',
         ]);
         Role::firstOrCreate(['name' => UserConstant::MANAGER])->syncPermissions([
             'view user',
+            'view tenant setting',
             'view dashboard',
         ]);
         Role::firstOrCreate(['name' => UserConstant::STAFF])->syncPermissions([
