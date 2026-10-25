@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\V1\User;
 
+use App\Constants\LogConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\User\ResetUserPasswordRequest;
@@ -37,7 +38,7 @@ class UserController extends Controller implements HasMiddleware
             new Middleware('permission:view user', only: ['index', 'show']),
             new Middleware('permission:create user', only: ['store']),
             new Middleware('permission:edit user', only: ['update']),
-            new Middleware('permission:delete user', only: ['delete']),
+            new Middleware('permission:delete user', only: ['destroy']),
         ];
     }
 
@@ -51,7 +52,7 @@ class UserController extends Controller implements HasMiddleware
     public function index(Request $request): JsonResponse
     {
         try {
-            $search = $request->only(['search', 'status', 'role']);
+            $search = $request->only(['search', 'tenant_id', 'platform_only', 'status', 'role']);
             $perPage = $request->input('per_page') ?? null;
 
             $users = $this->userService->index($search, $perPage);
@@ -116,7 +117,7 @@ class UserController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Store request received for user', [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $user = $this->userService->store($request->validated());
@@ -153,7 +154,7 @@ class UserController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Update request received for user: ' . $userId, [
-                'request_data' => $request->all(),
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
             $user = $this->userService->update($userId, $request->validated());
@@ -219,7 +220,7 @@ class UserController extends Controller implements HasMiddleware
     {
         try {
             Log::info('Admin reset password request received for user: ' . $userId,
-                ['request_data' => $request->all()]
+                ['request_data' => $request->except(LogConstant::SENSITIVE_FIELDS)]
             );
 
             $this->userService->resetPassword($userId, $request->validated());

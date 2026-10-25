@@ -12,24 +12,27 @@ php artisan test --filter=TestName     # run a single test
 php artisan test tests/Feature/Path/To/FooTest.php
 php artisan migrate --seed
 php artisan make:crud EntityName       # see "Adding a new resource" below
-./vendor/bin/pint        # code style (Pint, PSR-12 default — no pint.json)
+./vendor/bin/pint        # code style (Pint, default preset — no pint.json); see note below
 ```
+
+Pint's default preset fails on almost every existing file, because its phpdoc rules (`phpdoc_trim`, `no_superfluous_phpdoc_tags`, …) conflict with the mandatory docblock shape described below. **Don't run `pint` to fix files** — it would strip the required docblocks. Follow the conventions in this file by hand.
 
 Local DB runs via Laravel Sail (`compose.yaml`): MySQL 8.4, API on port `8032` (`APP_PORT`), DB forwarded on `3417` (`FORWARD_DB_PORT`), Vite HMR forwarded on `5195`. `.env` points `DB_CONNECTION=mysql` at the `mysql` sail service (`DB_HOST=mysql`, db `giftery_erp`). `.env.example` still defaults to `sqlite`; don't assume that's what's actually configured — check `.env`.
 
-Seeded login (from `RolePermissionSeeder`): `manager@glabs.lk` / `123123` — `Manager` role with every permission. A Postman collection lives at `laravel-starter-guide.postman_collection.json`.
+Seeded login (from `RolePermissionSeeder`): `manager@glabs.lk` / `123123` — despite the email, this is platform staff (no `tenant_id`) with the `Admin` role, which holds every permission. A Postman collection lives at `laravel-starter-guide.postman_collection.json`.
 
 ## Docker
 
 This backend (and its database) runs inside Docker containers via Laravel Sail. Do not assume a bare-metal PHP/MySQL setup.
 
-- Start the stack: `./vendor/bin/sail up -d`
+- Start the stack: `./vendor/bin/sail up -d` — `.env` has no `APP_PORT`, and the `sail` script then defaults it to `80`; use `APP_PORT=8032 ./vendor/bin/sail up -d` (or add `APP_PORT=8032` to `.env`) so the API stays on the port the frontend expects
 - Stop the stack: `./vendor/bin/sail down`
 - Run artisan commands inside the container: `./vendor/bin/sail artisan <command>` (e.g. `./vendor/bin/sail artisan make:crud Product`)
 - Run composer inside the container: `./vendor/bin/sail composer <command>`
 - Run tests inside the container: `./vendor/bin/sail test` or `./vendor/bin/sail artisan test`
 - Tail logs: `./vendor/bin/sail artisan pail`
 - When suggesting any `php artisan ...` / `composer ...` command, prefer the `sail` equivalent unless the user confirms they're running outside Docker.
+- The Docker context is Docker Desktop (`desktop-linux`). Its file sharing can keep serving a **stale copy** of a file that was replaced by an atomic write, which is how editors and Claude Code's Edit tool save. The container then runs old code even though the host file is correct. After editing files, and before running tests, refresh the mount with `./vendor/bin/sail exec laravel.test sh -c 'ls -laR app config routes stubs tests database > /dev/null'`.
 
 ## Architecture: Controller → Service → Repository → Model
 
@@ -40,9 +43,9 @@ Every resource follows the same four-layer pattern, namespaced by entity under `
 - **Repository** — all Eloquent query building (search/filter `switch` statements, eager loading, pagination) lives here, not in the Service or Controller. `index()` returns a plain `Collection` when `$perPage` is `null` and a paginator otherwise.
 - **Model** — plain Eloquent models under `app/Models`. Fillable fields are declared via the `#[Fillable([...])]` PHP attribute (and hidden ones via `#[Hidden([...])]`), not the `$fillable` property (see `app/Models/User.php`). Business models use `SoftDeletes`; auditable ones also use Spatie's `LogsActivity` with a `getActivitylogOptions()` override (`logFillable()->logOnlyDirty()->dontLogEmptyChanges()->useLogName('<module>')`).
 
-Form validation lives in `app/Http/Requests/<Entity>/Store<Entity>Request.php` and `Update<Entity>Request.php`, extending `App\Http\Requests\BaseRequest` (which logs failures and returns a 422 `{status: "failed", message, errors, timestamp}` envelope). Per-entity constants (statuses, enums) live in `app/Constants/<Entity>Constant.php`. Multi-value service results use DTOs in `app/DTOs/<Entity>/` (e.g. `LoginResultDto`). Cross-cutting response shape helpers live in `app/Traits/ApiResponseTrait.php` (`{status, message, data, timestamp}`; errors add `errors`).
+Form validation lives in `app/Http/Requests/<Entity>/Store<Entity>Request.php` and `Update<Entity>Request.php`, extending `App\Http\Requests\BaseRequest` (which logs failures and returns a 422 `{status: "failed", message, errors, timestamp}` envelope). Per-entity constants (statuses, enums) live in `app/Constants/<Entity>Constant.php`. Multi-value service results use DTOs in `app/DTOs/<Entity>/` (e.g. `LoginResultDto`). Cross-cutting response shape helpers live in `app/Traits/ApiResponseTrait.php` (`{status, message, data, timestamp}`; errors add `errors`). `errorResponse()` turns a `ModelNotFoundException` into a 404 with `MessageConstant::NOT_FOUND_RESPONSE_MESSAGE`. It includes the exception text in `errors` only for 4xx responses (intentional, user-facing messages such as `new Exception('Invalid credentials.', 401)`) or when `APP_DEBUG` is on, so 5xx internals never reach production clients.
 
-`RequestLogger` middleware is appended globally (`bootstrap/app.php`), and exceptions render as JSON for `api/*`.
+`RequestLogger` middleware is appended globally (`bootstrap/app.php`), and exceptions render as JSON for `api/*`. **Never log raw request input or headers.** Log `$request->except(LogConstant::SENSITIVE_FIELDS)` (and strip `LogConstant::SENSITIVE_HEADERS` from headers). `RequestLogger`, `BaseRequest` and the `make:crud` controller stub already do this; add any new secret field names (API keys, webhook secrets) to `app/Constants/LogConstant.php`.
 
 ## Adding a new resource
 
@@ -187,13 +190,29 @@ Keep the trailing `: ` and the layer suffix in parentheses exactly as shown — 
 
 ## Auth & permissions
 
-Laravel Sanctum issues a plain-text personal access token on login (`AuthService::login`); all prior tokens for the user are revoked (`$user->tokens()->delete()`) before the new one is issued. Role names and flattened permission names are attached to the user object before it's returned (`$user->setAttribute('role', $user->getRoleNames())`, `$user->setAttribute('all_permissions', $user->getAllPermissions()->pluck('name'))`) — the frontend reads these two fields directly off the response payload. Successful logins are recorded via `activity('auth')->causedBy($user)->log(...)`. Forgot/reset password uses Laravel's `Password` broker with the email sent from a queued job (`QUEUE_CONNECTION=database`, so a queue worker must be running).
+Laravel Sanctum issues a plain-text personal access token on login (`AuthService::login`). Earlier tokens are **kept**, so one user can be signed in on several devices. Tokens expire after `SANCTUM_TOKEN_EXPIRATION` minutes (default 10080 = 7 days, `config/sanctum.php`), and the scheduler prunes expired ones daily (`routes/console.php`). Logout deletes only the current token. Role names and flattened permission names are attached to the user object before it's returned (`$user->setAttribute('role', $user->getRoleNames())`, `$user->setAttribute('all_permissions', $user->getAllPermissions()->pluck('name'))`) — the frontend reads these two fields directly off the response payload. Successful logins are recorded via `activity('auth')->causedBy($user)->log(...)`. Forgot/reset password uses Laravel's `Password` broker with the email sent from a queued job (`QUEUE_CONNECTION=database`, so a queue worker must be running). To stop the endpoints from revealing which emails have accounts, forgot-password returns the same success message for unknown emails, and reset-password answers an unknown email with the same 422 as a bad token. Neither request validates `exists:users`.
 
-Authorization uses `spatie/laravel-permission`. `AppServiceProvider::boot()` registers a global `Gate::before` that grants the `Super-Admin` role (`App\Constants\UserConstant::SUPER_ADMIN`) every ability unconditionally, bypassing permission middleware entirely. Other roles: `Admin`, `Manager`, `User`. The user's primary role name is also denormalized onto `users.role` (used for filtering in `UserRepository`). Permission strings follow an `"<action> <entity words>"` convention (e.g. `view user`, `delete role`, `view activity log`, `view dashboard`) and are enforced via controller `HasMiddleware::middleware()` — never with in-method `Gate`/`can()` checks. The sibling frontend project (`giftery-erp-front`) must gate the corresponding page/action with a matching `usePermission`/`PermissionRoute` check whenever a new permission string is introduced here.
+Authorization uses `spatie/laravel-permission`. `AppServiceProvider::boot()` registers a global `Gate::before` that grants the `Super-Admin` role (`App\Constants\UserConstant::SUPER_ADMIN`) every ability unconditionally, bypassing permission middleware entirely. Platform roles: `Super-Admin`, `Admin`; tenant roles: `Owner`, `Manager`, `Staff` (`UserConstant::PLATFORM_ROLES` / `TENANT_ROLES`). Roles and permissions are global (Spatie `teams` is off), so tenant roles must never be seeded with platform-only permissions (tenants, role/permission management). The user's primary role name is also denormalized onto `users.role` (used for filtering in `UserRepository`). Permission strings follow an `"<action> <entity words>"` convention (e.g. `view user`, `delete role`, `view activity log`, `view dashboard`) and are enforced via controller `HasMiddleware::middleware()` — never with in-method `Gate`/`can()` checks. The sibling frontend project (`giftery-erp-front`) must gate the corresponding page/action with a matching `usePermission`/`PermissionRoute` check whenever a new permission string is introduced here.
 
-Known issues to be aware of (fix when touching these files):
-- `RoleController` and `UserController` attach the delete permission to `only: ['delete']`, but the action is `destroy` — so delete is currently ungated. The stub and `PermissionController` correctly use `'destroy'`.
-- `RoleRepository::index` excludes `'super-admin'`, but the actual role name is `Super-Admin` (use `UserConstant::SUPER_ADMIN`, as `UserRepository` does).
+## Multi-tenancy (SaaS)
+
+Every business record belongs to a tenant (`tenants` table, `Tenant` model, code `TNT-xxxxx`). There is no global scope or trait — scoping is explicit, following `auto-care-pro-back`:
+
+- `users.tenant_id` — the user's home tenant; `null` means **platform staff** (`User::isPlatformStaff()`).
+- `users.active_tenant_id` — the tenant a platform-staff user has switched to via `PUT /auth/switch-tenant` (cleared on logout). Tenant staff get a 403 from that endpoint.
+- `User::effectiveTenantId()` returns `tenant_id ?? active_tenant_id` — use it in Services to resolve the tenant; never trust a `tenant_id` sent by a tenant-staff client.
+- Tenant-owned tables carry a `tenant_id` FK (`cascadeOnDelete`), and codes are unique per tenant (`unique(['tenant_id', 'code'])`).
+- Services force `$search['tenant_id']` in `index()` and verify ownership after `show()` (throw `ModelNotFoundException` on mismatch) — see `UserService::findForActor()` / `resolveTenantId()`.
+- Creating a tenant (`TenantService::store`) also creates its `Owner` user in the same transaction. Logins for users of a tenant whose `status` isn't `ACTIVE` are rejected in `AuthRepository::attemptLogin()`.
+- `UserConstant::assignableRoles()` restricts which roles can be assigned: tenant users only get tenant roles, platform users only platform roles, and only a `Super-Admin` may grant `Super-Admin`.
+
+### Tenant context, settings and integrations
+
+- **Resolve the tenant with `TenantContextHelper::requireTenantId()`** (`app/Helpers/TenantContextHelper.php`) in every Service of a tenant-owned module. It returns `effectiveTenantId()` or throws a 422 "Switch to a tenant before managing tenant data." for platform staff who haven't switched. Repositories take the `$tenantId` and filter by it, so another tenant's ID gives a 404.
+- **`tenant_settings`** holds one row per tenant (currently currency and timezone). It is created with defaults on first read. The routes are `GET`/`PUT /tenant-settings` with no ID in the URL.
+- **`tenant_integrations`** stores per-tenant third-party credentials (courier, SMS, WhatsApp and SMTP email providers, listed in `TenantIntegrationConstant`). `credentials` is cast `encrypted:array` and `#[Hidden]`, and the API returns only `configured_credentials` (the names of the saved fields). An empty credential on update keeps the saved value. The activity log records only `provider`, `settings` and `is_active`, and `credentials` is in `LogConstant::SENSITIVE_FIELDS`. Add a new provider's fields to `CREDENTIAL_FIELDS` (secrets) and `SETTING_FIELDS` (non-secret). The requests build their rules from these lists and reject unknown keys. Settings that need more than an optional string (e.g. the SMTP port and from address) get rules in `TenantIntegrationConstant::settingRules()`. Never read integration credentials from `env()`; they belong to the tenant.
+
+There is no public self-registration endpoint — tenants and their owners are created by platform staff.
 
 ## Routes
 

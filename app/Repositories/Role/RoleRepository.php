@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Role;
 
+use App\Constants\UserConstant;
 use App\Helpers\ApiExceptionHelper;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -22,7 +23,7 @@ class RoleRepository
     public function index(array|null $search = null, int|null $perPage = null): LengthAwarePaginator|Collection
     {
         try {
-            $query = Role::query()->with('permissions')->where('name', '!=', 'super-admin')
+            $query = Role::query()->with('permissions')->where('name', '!=', UserConstant::SUPER_ADMIN)
                 ->orderBy('id', 'DESC');
 
             if ($search) {

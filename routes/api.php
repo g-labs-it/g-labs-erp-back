@@ -6,15 +6,19 @@ use App\Http\Controllers\V1\Role\RoleController;
 use App\Http\Controllers\V1\User\UserController;
 use App\Http\Controllers\V1\Permission\PermissionController;
 use App\Http\Controllers\V1\ActivityLog\ActivityLogController;
+use App\Http\Controllers\V1\Tenant\TenantController;
+use App\Http\Controllers\V1\TenantSetting\TenantSettingController;
+use App\Http\Controllers\V1\TenantIntegration\TenantIntegrationController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
         Route::post('login', [AuthController::class, 'login']);
-        Route::post('register', [AuthController::class, 'register']);
         Route::post('logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
         Route::put('update-profile', [AuthController::class, 'updateProfile'])
             ->middleware('auth:sanctum');
         Route::put('change-password', [AuthController::class, 'changePassword'])
+            ->middleware('auth:sanctum');
+        Route::put('switch-tenant', [AuthController::class, 'switchTenant'])
             ->middleware('auth:sanctum');
         Route::post('forgot-password', [AuthController::class, 'forgotPassword']);
         Route::post('reset-password', [AuthController::class, 'resetPassword']);
@@ -48,5 +52,26 @@ Route::prefix('v1')->group(function () {
     Route::prefix('activity-logs')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [ActivityLogController::class, 'index']);
         Route::get('{activityLogId}', [ActivityLogController::class, 'show']);
+    });
+
+    Route::prefix('tenants')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [TenantController::class, 'index']);
+        Route::get('{tenantId}', [TenantController::class, 'show']);
+        Route::post('/', [TenantController::class, 'store']);
+        Route::put('{tenantId}', [TenantController::class, 'update']);
+        Route::delete('{tenantId}', [TenantController::class, 'destroy']);
+    });
+
+    Route::prefix('tenant-settings')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [TenantSettingController::class, 'show']);
+        Route::put('/', [TenantSettingController::class, 'update']);
+    });
+
+    Route::prefix('tenant-integrations')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [TenantIntegrationController::class, 'index']);
+        Route::get('{tenantIntegrationId}', [TenantIntegrationController::class, 'show']);
+        Route::post('/', [TenantIntegrationController::class, 'store']);
+        Route::put('{tenantIntegrationId}', [TenantIntegrationController::class, 'update']);
+        Route::delete('{tenantIntegrationId}', [TenantIntegrationController::class, 'destroy']);
     });
 });

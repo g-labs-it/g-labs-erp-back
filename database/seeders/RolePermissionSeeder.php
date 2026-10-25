@@ -39,21 +39,57 @@ class RolePermissionSeeder extends Seeder
             // Activity Log
             'view activity log',
 
+            // Tenant
+            'view tenant',
+            'create tenant',
+            'edit tenant',
+            'delete tenant',
+
+            // Business Settings
+            'view tenant setting',
+            'edit tenant setting',
+            'view tenant integration',
+            'create tenant integration',
+            'edit tenant integration',
+            'delete tenant integration',
+
             // Dashboard
-            'view dashboard'
+            'view dashboard',
         ];
 
         foreach ($permissions as $permission) {
             Permission::firstOrCreate(['name' => $permission]);
         }
 
-        // Create default roles
+        // Platform roles
         Role::firstOrCreate(['name' => UserConstant::SUPER_ADMIN]);
-        Role::firstOrCreate(['name' => UserConstant::ADMIN]);
-        $role = Role::firstOrCreate(['name' => UserConstant::MANAGER]);
-        Role::firstOrCreate(['name' => UserConstant::USER]);
+        $role = Role::firstOrCreate(['name' => UserConstant::ADMIN]);
+        $role->syncPermissions(Permission::all());
 
-        $role->givePermissionTo(Permission::all());
+        // Tenant roles - roles and permissions are shared across tenants, so tenant roles
+        // never get platform-only permissions (tenants, role/permission management)
+        Role::firstOrCreate(['name' => UserConstant::OWNER])->syncPermissions([
+            'view user',
+            'create user',
+            'edit user',
+            'delete user',
+            'view role',
+            'view tenant setting',
+            'edit tenant setting',
+            'view tenant integration',
+            'create tenant integration',
+            'edit tenant integration',
+            'delete tenant integration',
+            'view dashboard',
+        ]);
+        Role::firstOrCreate(['name' => UserConstant::MANAGER])->syncPermissions([
+            'view user',
+            'view tenant setting',
+            'view dashboard',
+        ]);
+        Role::firstOrCreate(['name' => UserConstant::STAFF])->syncPermissions([
+            'view dashboard',
+        ]);
 
         $user = User::firstOrCreate(
             ['email' => 'manager@glabs.lk'],
@@ -65,6 +101,9 @@ class RolePermissionSeeder extends Seeder
             ]
         );
 
-        $user->assignRole($role);
+        // Platform staff - no tenant_id
+        $user->role = $role->name;
+        $user->save();
+        $user->syncRoles([$role]);
     }
 }
