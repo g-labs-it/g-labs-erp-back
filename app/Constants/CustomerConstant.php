@@ -1,0 +1,11 @@
+<?php
+
+namespace App\Constants;
+
+class CustomerConstant
+{
+    const int ACTIVE = 1;
+    const int INACTIVE = 0;
+
+    const string CODE_PREFIX = 'CUS';
+}

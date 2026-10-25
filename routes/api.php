@@ -9,6 +9,7 @@ use App\Http\Controllers\V1\ActivityLog\ActivityLogController;
 use App\Http\Controllers\V1\Tenant\TenantController;
 use App\Http\Controllers\V1\TenantSetting\TenantSettingController;
 use App\Http\Controllers\V1\TenantIntegration\TenantIntegrationController;
+use App\Http\Controllers\V1\Customer\CustomerController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -73,5 +74,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [TenantIntegrationController::class, 'store']);
         Route::put('{tenantIntegrationId}', [TenantIntegrationController::class, 'update']);
         Route::delete('{tenantIntegrationId}', [TenantIntegrationController::class, 'destroy']);
+    });
+
+    Route::prefix('customers')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [CustomerController::class, 'index']);
+        Route::get('{customerId}', [CustomerController::class, 'show']);
+        Route::post('/', [CustomerController::class, 'store']);
+        Route::put('{customerId}', [CustomerController::class, 'update']);
+        Route::delete('{customerId}', [CustomerController::class, 'destroy']);
     });
 });
