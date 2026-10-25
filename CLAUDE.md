@@ -206,6 +206,12 @@ Every business record belongs to a tenant (`tenants` table, `Tenant` model, code
 - Creating a tenant (`TenantService::store`) also creates its `Owner` user in the same transaction. Logins for users of a tenant whose `status` isn't `ACTIVE` are rejected in `AuthRepository::attemptLogin()`.
 - `UserConstant::assignableRoles()` restricts which roles can be assigned: tenant users only get tenant roles, platform users only platform roles, and only a `Super-Admin` may grant `Super-Admin`.
 
+### Tenant context, settings and integrations
+
+- **Resolve the tenant with `TenantContextHelper::requireTenantId()`** (`app/Helpers/TenantContextHelper.php`) in every Service of a tenant-owned module. It returns `effectiveTenantId()` or throws a 422 "Switch to a tenant before managing tenant data." for platform staff who haven't switched. Repositories take the `$tenantId` and filter by it, so another tenant's ID gives a 404.
+- **`tenant_settings`** holds one row per tenant (currently currency and timezone). It is created with defaults on first read. The routes are `GET`/`PUT /tenant-settings` with no ID in the URL.
+- **`tenant_integrations`** stores per-tenant third-party credentials (courier, SMS, WhatsApp and SMTP email providers, listed in `TenantIntegrationConstant`). `credentials` is cast `encrypted:array` and `#[Hidden]`, and the API returns only `configured_credentials` (the names of the saved fields). An empty credential on update keeps the saved value. The activity log records only `provider`, `settings` and `is_active`, and `credentials` is in `LogConstant::SENSITIVE_FIELDS`. Add a new provider's fields to `CREDENTIAL_FIELDS` (secrets) and `SETTING_FIELDS` (non-secret). The requests build their rules from these lists and reject unknown keys. Settings that need more than an optional string (e.g. the SMTP port and from address) get rules in `TenantIntegrationConstant::settingRules()`. Never read integration credentials from `env()`; they belong to the tenant.
+
 There is no public self-registration endpoint — tenants and their owners are created by platform staff.
 
 ## Routes
