@@ -121,6 +121,17 @@ class Tenant extends Model
 
     /**
      *
+     * Summary: Get the products of this tenant
+     *
+     * @return HasMany
+     */
+    public function products(): HasMany
+    {
+        return $this->hasMany(Product::class);
+    }
+
+    /**
+     *
      * Summary: Get the settings for this tenant
      *
      * @return HasOne

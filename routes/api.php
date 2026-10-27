@@ -10,6 +10,10 @@ use App\Http\Controllers\V1\Tenant\TenantController;
 use App\Http\Controllers\V1\TenantSetting\TenantSettingController;
 use App\Http\Controllers\V1\TenantIntegration\TenantIntegrationController;
 use App\Http\Controllers\V1\Customer\CustomerController;
+use App\Http\Controllers\V1\ProductCategory\ProductCategoryController;
+use App\Http\Controllers\V1\Product\ProductController;
+use App\Http\Controllers\V1\ProductVariant\ProductVariantController;
+use App\Http\Controllers\V1\StockMovement\StockMovementController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -82,5 +86,31 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [CustomerController::class, 'store']);
         Route::put('{customerId}', [CustomerController::class, 'update']);
         Route::delete('{customerId}', [CustomerController::class, 'destroy']);
+    });
+
+    Route::prefix('product-categories')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ProductCategoryController::class, 'index']);
+        Route::get('{productCategoryId}', [ProductCategoryController::class, 'show']);
+        Route::post('/', [ProductCategoryController::class, 'store']);
+        Route::put('{productCategoryId}', [ProductCategoryController::class, 'update']);
+        Route::delete('{productCategoryId}', [ProductCategoryController::class, 'destroy']);
+    });
+
+    Route::prefix('products')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ProductController::class, 'index']);
+        Route::get('{productId}', [ProductController::class, 'show']);
+        Route::post('/', [ProductController::class, 'store']);
+        Route::put('{productId}', [ProductController::class, 'update']);
+        Route::delete('{productId}', [ProductController::class, 'destroy']);
+    });
+
+    Route::prefix('product-variants')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ProductVariantController::class, 'index']);
+        Route::get('{productVariantId}', [ProductVariantController::class, 'show']);
+    });
+
+    Route::prefix('stock-movements')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [StockMovementController::class, 'index']);
+        Route::post('/', [StockMovementController::class, 'store']);
     });
 });
