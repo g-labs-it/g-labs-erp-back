@@ -63,6 +63,13 @@ class RolePermissionSeeder extends Seeder
             'view stock movement',
             'create stock movement',
 
+            // Order
+            'view order',
+            'create order',
+            'edit order',
+            'update order status',
+            'delete order',
+
             // Business Settings
             'view tenant setting',
             'edit tenant setting',
@@ -106,6 +113,11 @@ class RolePermissionSeeder extends Seeder
             'delete product',
             'view stock movement',
             'create stock movement',
+            'view order',
+            'create order',
+            'edit order',
+            'update order status',
+            'delete order',
             'view tenant setting',
             'edit tenant setting',
             'view tenant integration',
@@ -127,6 +139,10 @@ class RolePermissionSeeder extends Seeder
             'edit product',
             'view stock movement',
             'create stock movement',
+            'view order',
+            'create order',
+            'edit order',
+            'update order status',
             'view tenant setting',
             'view dashboard',
         ]);
@@ -137,6 +153,10 @@ class RolePermissionSeeder extends Seeder
             'view product category',
             'view product',
             'view stock movement',
+            'view order',
+            'create order',
+            'edit order',
+            'update order status',
             'view dashboard',
         ]);
 

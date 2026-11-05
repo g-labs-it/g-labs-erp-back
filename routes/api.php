@@ -14,6 +14,7 @@ use App\Http\Controllers\V1\ProductCategory\ProductCategoryController;
 use App\Http\Controllers\V1\Product\ProductController;
 use App\Http\Controllers\V1\ProductVariant\ProductVariantController;
 use App\Http\Controllers\V1\StockMovement\StockMovementController;
+use App\Http\Controllers\V1\Order\OrderController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -112,5 +113,14 @@ Route::prefix('v1')->group(function () {
     Route::prefix('stock-movements')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [StockMovementController::class, 'index']);
         Route::post('/', [StockMovementController::class, 'store']);
+    });
+
+    Route::prefix('orders')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [OrderController::class, 'index']);
+        Route::get('{orderId}', [OrderController::class, 'show']);
+        Route::post('/', [OrderController::class, 'store']);
+        Route::put('{orderId}', [OrderController::class, 'update']);
+        Route::put('{orderId}/status', [OrderController::class, 'updateStatus']);
+        Route::delete('{orderId}', [OrderController::class, 'destroy']);
     });
 });

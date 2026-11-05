@@ -2,6 +2,7 @@
 
 namespace App\Services\StockMovement;
 
+use App\Constants\StockMovementConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\StockMovement;
@@ -75,7 +76,8 @@ class StockMovementService
 
             $productVariant = $this->productVariantRepository->showForUpdate(
                 tenantId: TenantContextHelper::requireTenantId(),
-                productVariantId: $stockMovementData['product_variant_id']
+                productVariantId: $stockMovementData['product_variant_id'],
+                withTrashed: !in_array((int)$stockMovementData['type'], StockMovementConstant::MANUAL_TYPES, true)
             );
 
             $quantity = round((float)$stockMovementData['quantity'], 3);

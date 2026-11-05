@@ -232,13 +232,15 @@ class ProductVariantRepository
      *
      * @param int $tenantId
      * @param int $productVariantId
+     * @param bool $withTrashed
      * @return ProductVariant
      * @throws Exception
      */
-    public function showForUpdate(int $tenantId, int $productVariantId): ProductVariant
+    public function showForUpdate(int $tenantId, int $productVariantId, bool $withTrashed = false): ProductVariant
     {
         try {
             return ProductVariant::where('tenant_id', '=', $tenantId)
+                ->when($withTrashed, fn($query) => $query->withTrashed())
                 ->lockForUpdate()
                 ->findOrFail($productVariantId);
 
@@ -297,6 +299,36 @@ class ProductVariantRepository
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while linking product variant option values-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve the tenant's variants with these IDs, deleted ones included, with their product
+     *
+     * @param int $tenantId
+     * @param array $productVariantIds
+     * @return Collection
+     * @throws Exception
+     */
+    public function findMany(int $tenantId, array $productVariantIds): Collection
+    {
+        try {
+            return ProductVariant::withTrashed()
+                ->with([
+                    'product:id,name,is_active,deleted_at',
+                ])
+                ->where('tenant_id', '=', $tenantId)
+                ->whereIn('id', $productVariantIds)
+                ->get();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching product variants-(repository): '
             );
 
             throw $exception;

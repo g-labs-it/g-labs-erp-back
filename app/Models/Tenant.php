@@ -132,6 +132,17 @@ class Tenant extends Model
 
     /**
      *
+     * Summary: Get the orders of this tenant
+     *
+     * @return HasMany
+     */
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    /**
+     *
      * Summary: Get the settings for this tenant
      *
      * @return HasOne

@@ -1,0 +1,211 @@
+<?php
+
+namespace App\Models;
+
+use App\Constants\OrderConstant;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+use Spatie\Activitylog\Models\Concerns\LogsActivity;
+use Spatie\Activitylog\Support\LogOptions;
+
+#[Fillable([
+    'tenant_id',
+    'customer_id',
+    'code',
+    'status',
+    'recipient_name',
+    'recipient_phone',
+    'recipient_phone_other',
+    'delivery_address',
+    'city',
+    'delivery_date',
+    'payment_method',
+    'payment_status',
+    'subtotal',
+    'discount_type',
+    'discount_value',
+    'discount',
+    'delivery_fee',
+    'total',
+    'paid_amount',
+    'cod_amount',
+    'remarks',
+    'created_by',
+    'updated_by',
+])]
+#[Appends(['status_label', 'payment_method_label', 'payment_status_label'])]
+class Order extends Model
+{
+    use SoftDeletes, LogsActivity;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'tenant_id' => 'integer',
+            'customer_id' => 'integer',
+            'status' => 'integer',
+            'delivery_date' => 'date:Y-m-d',
+            'payment_method' => 'integer',
+            'payment_status' => 'integer',
+            'subtotal' => 'decimal:2',
+            'discount_type' => 'integer',
+            'discount_value' => 'decimal:2',
+            'discount' => 'decimal:2',
+            'delivery_fee' => 'decimal:2',
+            'total' => 'decimal:2',
+            'paid_amount' => 'decimal:2',
+            'cod_amount' => 'decimal:2',
+        ];
+    }
+
+    /**
+     *
+     * Summary: Configure order code, scoped per tenant
+     *
+     * @return void
+     */
+    protected static function booted(): void
+    {
+        static::creating(function ($model) {
+            $lastOrder = static::withTrashed()
+                ->where('tenant_id', '=', $model->tenant_id)
+                ->where('code', 'LIKE', OrderConstant::CODE_PREFIX . '-%')
+                ->orderByRaw("CAST(SUBSTRING(code, 5) AS UNSIGNED) DESC")
+                ->first();
+
+            if ($lastOrder) {
+                $lastNumber = (int)substr($lastOrder->code, strlen(OrderConstant::CODE_PREFIX) + 1);
+                $nextNumber = $lastNumber + 1;
+
+            } else {
+                $nextNumber = 1;
+            }
+
+            $model->code = OrderConstant::CODE_PREFIX . '-' . str_pad($nextNumber, 5, '0', STR_PAD_LEFT);
+        });
+    }
+
+    /**
+     *
+     * Summary: Configure activity logging options
+     *
+     * @return LogOptions
+     */
+    public function getActivitylogOptions(): LogOptions
+    {
+        return LogOptions::defaults()
+            ->logFillable()
+            ->logOnlyDirty()
+            ->dontLogEmptyChanges()
+            ->useLogName('order');
+    }
+
+    /**
+     *
+     * Summary: Human-readable order status
+     *
+     * @return Attribute
+     */
+    protected function statusLabel(): Attribute
+    {
+        return Attribute::get(fn() => OrderConstant::STATUSES[$this->status] ?? null);
+    }
+
+    /**
+     *
+     * Summary: Human-readable payment method
+     *
+     * @return Attribute
+     */
+    protected function paymentMethodLabel(): Attribute
+    {
+        return Attribute::get(fn() => OrderConstant::PAYMENT_METHODS[$this->payment_method] ?? null);
+    }
+
+    /**
+     *
+     * Summary: Human-readable payment status
+     *
+     * @return Attribute
+     */
+    protected function paymentStatusLabel(): Attribute
+    {
+        return Attribute::get(fn() => OrderConstant::PAYMENT_STATUSES[$this->payment_status] ?? null);
+    }
+
+    /**
+     *
+     * Summary: Get the tenant this order belongs to
+     *
+     * @return BelongsTo
+     */
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class);
+    }
+
+    /**
+     *
+     * Summary: Get the customer who placed this order
+     *
+     * @return BelongsTo
+     */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class)->withTrashed();
+    }
+
+    /**
+     *
+     * Summary: Get the items of this order, in display order
+     *
+     * @return HasMany
+     */
+    public function items(): HasMany
+    {
+        return $this->hasMany(OrderItem::class)->orderBy('position');
+    }
+
+    /**
+     *
+     * Summary: Get the status changes of this order, oldest first
+     *
+     * @return HasMany
+     */
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderStatusHistory::class)->orderBy('id');
+    }
+
+    /**
+     *
+     * Summary: Get the user who created this order
+     *
+     * @return BelongsTo
+     */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    /**
+     *
+     * Summary: Get the user who last updated this order
+     *
+     * @return BelongsTo
+     */
+    public function updatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'updated_by');
+    }
+}
