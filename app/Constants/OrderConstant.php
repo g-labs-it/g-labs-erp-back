@@ -8,24 +8,31 @@ class OrderConstant
 
     const int STATUS_PENDING = 1;
     const int STATUS_CONFIRMED = 2;
-    const int STATUS_DISPATCHED = 3;
-    const int STATUS_DELIVERED = 4;
-    const int STATUS_CANCELLED = 5;
-    const int STATUS_RETURNED = 6;
+    const int STATUS_IN_PRODUCTION = 3;
+    const int STATUS_READY_TO_DISPATCH = 4;
+    const int STATUS_DISPATCHED = 5;
+    const int STATUS_DELIVERED = 6;
+    const int STATUS_CANCELLED = 7;
+    const int STATUS_RETURNED = 8;
 
     const array STATUSES = [
         self::STATUS_PENDING => 'Pending',
         self::STATUS_CONFIRMED => 'Confirmed',
+        self::STATUS_IN_PRODUCTION => 'In Production',
+        self::STATUS_READY_TO_DISPATCH => 'Ready to Dispatch',
         self::STATUS_DISPATCHED => 'Dispatched',
         self::STATUS_DELIVERED => 'Delivered',
         self::STATUS_CANCELLED => 'Cancelled',
         self::STATUS_RETURNED => 'Returned',
     ];
 
-    // Where an order may move next; cancelled and returned are final
+    // Where an order may move next; cancelled and returned are final. A confirmed order that
+    // needs nothing made (ready stock) can go straight to ready to dispatch.
     const array TRANSITIONS = [
         self::STATUS_PENDING => [self::STATUS_CONFIRMED, self::STATUS_CANCELLED],
-        self::STATUS_CONFIRMED => [self::STATUS_DISPATCHED, self::STATUS_CANCELLED],
+        self::STATUS_CONFIRMED => [self::STATUS_IN_PRODUCTION, self::STATUS_READY_TO_DISPATCH, self::STATUS_CANCELLED],
+        self::STATUS_IN_PRODUCTION => [self::STATUS_READY_TO_DISPATCH, self::STATUS_CANCELLED],
+        self::STATUS_READY_TO_DISPATCH => [self::STATUS_DISPATCHED, self::STATUS_CANCELLED],
         self::STATUS_DISPATCHED => [self::STATUS_DELIVERED, self::STATUS_RETURNED],
         self::STATUS_DELIVERED => [self::STATUS_RETURNED],
         self::STATUS_CANCELLED => [],
@@ -35,6 +42,8 @@ class OrderConstant
     // An order in one of these statuses has taken its items out of stock
     const array STOCK_HOLDING_STATUSES = [
         self::STATUS_CONFIRMED,
+        self::STATUS_IN_PRODUCTION,
+        self::STATUS_READY_TO_DISPATCH,
         self::STATUS_DISPATCHED,
         self::STATUS_DELIVERED,
     ];
