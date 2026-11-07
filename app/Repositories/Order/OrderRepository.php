@@ -73,6 +73,7 @@ class OrderRepository
 
                             $query->where(function ($q) use ($filterValue, $phone) {
                                 $q->where('code', 'LIKE', '%' . $filterValue . '%')
+                                    ->orWhere('courier_waybill', 'LIKE', '%' . $filterValue . '%')
                                     ->orWhere('recipient_name', 'LIKE', '%' . $filterValue . '%')
                                     ->orWhereHas('customer', function ($customerQuery) use ($filterValue) {
                                         $customerQuery->where(
@@ -158,6 +159,8 @@ class OrderRepository
             $order->delivery_address = $orderData['delivery_address'] ?? null;
             $order->city = $orderData['city'] ?? null;
             $order->package_weight = $orderData['package_weight'] ?? null;
+            $order->courier_waybill = $orderData['courier_waybill'] ?? null;
+            $order->courier_booked_at = $orderData['courier_booked_at'] ?? null;
             $order->delivery_date = $orderData['delivery_date'] ?? null;
             $order->payment_method = $orderData['payment_method'];
             $order->payment_status = $orderData['payment_status'];
@@ -204,9 +207,14 @@ class OrderRepository
             if (isset($orderData['recipient_phone'])) $order->recipient_phone = $orderData['recipient_phone'];
             if (array_key_exists('recipient_phone_other', $orderData))
                 $order->recipient_phone_other = $orderData['recipient_phone_other'];
-            if (array_key_exists('delivery_address', $orderData)) $order->delivery_address = $orderData['delivery_address'];
+            if (array_key_exists('delivery_address', $orderData))
+                $order->delivery_address = $orderData['delivery_address'];
             if (array_key_exists('city', $orderData)) $order->city = $orderData['city'];
             if (array_key_exists('package_weight', $orderData)) $order->package_weight = $orderData['package_weight'];
+            if (array_key_exists('courier_waybill', $orderData))
+                $order->courier_waybill = $orderData['courier_waybill'];
+            if (array_key_exists('courier_booked_at', $orderData))
+                $order->courier_booked_at = $orderData['courier_booked_at'];
             if (array_key_exists('delivery_date', $orderData)) $order->delivery_date = $orderData['delivery_date'];
             if (isset($orderData['payment_method'])) $order->payment_method = $orderData['payment_method'];
             if (isset($orderData['payment_status'])) $order->payment_status = $orderData['payment_status'];

@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Repositories\Order\OrderRepository;
 use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\TenantIntegration\TenantIntegrationRepository;
+use App\Services\Courier\FardarCourierService;
 use App\Services\Customer\CustomerService;
 use App\Services\StockMovement\StockMovementService;
 use Exception;
@@ -29,6 +30,7 @@ class OrderService
     protected StockMovementService $stockMovementService;
     protected CustomerService $customerService;
     protected TenantIntegrationRepository $tenantIntegrationRepository;
+    protected FardarCourierService $fardarCourierService;
 
     /**
      * @param OrderRepository $orderRepository
@@ -36,16 +38,19 @@ class OrderService
      * @param StockMovementService $stockMovementService
      * @param CustomerService $customerService
      * @param TenantIntegrationRepository $tenantIntegrationRepository
+     * @param FardarCourierService $fardarCourierService
      */
     public function __construct(
         OrderRepository             $orderRepository,
         ProductVariantRepository    $productVariantRepository,
         StockMovementService        $stockMovementService,
         CustomerService             $customerService,
-        TenantIntegrationRepository $tenantIntegrationRepository
+        TenantIntegrationRepository $tenantIntegrationRepository,
+        FardarCourierService        $fardarCourierService
     )
     {
         $this->tenantIntegrationRepository = $tenantIntegrationRepository;
+        $this->fardarCourierService = $fardarCourierService;
         $this->orderRepository = $orderRepository;
         $this->productVariantRepository = $productVariantRepository;
         $this->stockMovementService = $stockMovementService;
@@ -309,6 +314,10 @@ class OrderService
      */
     public function updateStatus(int $orderId, array $orderData): Order
     {
+        if ((int)$orderData['status'] === OrderConstant::STATUS_DISPATCHED && $this->needsCourierBooking($orderId)) {
+            $this->bookCourier($orderId);
+        }
+
         try {
             DB::beginTransaction();
 
@@ -581,7 +590,6 @@ class OrderService
         $total = round($subtotal - $discount + $deliveryFee, 2);
         $isCod = (int)$orderData['payment_method'] === OrderConstant::PAYMENT_METHOD_COD;
 
-        // A prepaid order is paid in full; a COD order may have an advance, and the courier collects the rest
         $paidAmount = $isCod ? round((float)($orderData['paid_amount'] ?? 0), 2) : $total;
 
         if ($paidAmount > $total) {
@@ -728,5 +736,144 @@ class OrderService
                 ]);
             }
         }
+    }
+
+    /**
+     *
+     * Summary: Book the order with the courier
+     *
+     * @param int $orderId
+     * @return Order
+     * @throws Throwable
+     */
+    public function bookCourier(int $orderId): Order
+    {
+        try {
+            DB::beginTransaction();
+
+            $order = $this->orderRepository->showForUpdate(
+                tenantId: TenantContextHelper::requireTenantId(),
+                orderId: $orderId
+            );
+
+            if (!in_array($order->delivery_method, OrderConstant::COURIER_DELIVERY_METHODS, true)) {
+                throw ValidationException::withMessages([
+                    'courier' => 'A store pickup order isn\'t sent by courier.',
+                ]);
+            }
+
+            if ($order->courier_waybill) {
+                throw ValidationException::withMessages([
+                    'courier' => 'This order is already booked (waybill ' . $order->courier_waybill . ').',
+                ]);
+            }
+
+            if (!in_array($order->status, OrderConstant::COURIER_BOOKABLE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'courier' => 'A ' . strtolower($order->status_label) . ' order can\'t be booked with the courier.',
+                ]);
+            }
+
+            $integration = $this->tenantIntegrationRepository->findActiveByProvider(
+                tenantId: $order->tenant_id,
+                provider: TenantIntegrationConstant::PROVIDER_FARDAR
+            );
+
+            if (!$integration || empty($integration->credentials['client_id']) ||
+                empty($integration->credentials['api_key'])
+            ) {
+                throw ValidationException::withMessages([
+                    'courier' => 'Connect Fardar Express in Settings → Integrations to book parcels.',
+                ]);
+            }
+
+            if (!$order->delivery_address || !$order->city) {
+                throw ValidationException::withMessages([
+                    'courier' => 'Add the delivery address and city to the order before booking.',
+                ]);
+            }
+
+            $waybill = $this->fardarCourierService->book(
+                credentials: $integration->credentials,
+                parcelData: $this->fardarParcelData($order)
+            );
+
+            $order = $this->orderRepository->update($order, [
+                'courier_waybill' => $waybill,
+                'courier_booked_at' => now(),
+                'updated_by' => Auth::id() ?? null,
+            ]);
+
+            DB::commit();
+
+            return $order;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while booking the order with the courier-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Whether dispatching the order should book it with Fardar first: a courier order
+     * with no waybill yet, for a tenant that has Fardar connected. Without the integration the
+     * order is dispatched as it is (booked by hand).
+     *
+     * @param int $orderId
+     * @return bool
+     * @throws Exception
+     */
+    private function needsCourierBooking(int $orderId): bool
+    {
+        $order = $this->orderRepository->show(
+            tenantId: TenantContextHelper::requireTenantId(),
+            orderId: $orderId
+        );
+
+        if (!in_array($order->delivery_method, OrderConstant::COURIER_DELIVERY_METHODS, true) ||
+            $order->courier_waybill
+        ) {
+            return false;
+        }
+
+        return $this->tenantIntegrationRepository->findActiveByProvider(
+                tenantId: $order->tenant_id,
+                provider: TenantIntegrationConstant::PROVIDER_FARDAR
+            ) !== null;
+    }
+
+    /**
+     *
+     * Summary: The parcel as Fardar Express expects it. The weight is sent in whole kg (part of a
+     * kg counts as a full kg, 1 kg when none is set) and the amount is what the rider collects.
+     *
+     * @param Order $order
+     * @return array<string, mixed>
+     * @throws Exception
+     */
+    private function fardarParcelData(Order $order): array
+    {
+        $description = $this->orderRepository->itemsFor($order->id)
+            ->map(fn($item) => trim($item->product_name . ($item->variant_name ? ' - ' . $item->variant_name : ''))
+                . ' x ' . (float)$item->quantity)
+            ->implode(', ');
+
+        return [
+            'order_id' => $order->code,
+            'parcel_weight' => max(1, (int)ceil(round((float)($order->package_weight ?? 1), 3))),
+            'parcel_description' => mb_strimwidth($description, 0, 250, '...'),
+            'recipient_name' => $order->recipient_name,
+            'recipient_contact_1' => $order->recipient_phone,
+            'recipient_contact_2' => $order->recipient_phone_other ?? '',
+            'recipient_address' => $order->delivery_address,
+            'recipient_city' => $order->city,
+            'amount' => (float)$order->cod_amount,
+            'exchange' => 0,
+        ];
     }
 }

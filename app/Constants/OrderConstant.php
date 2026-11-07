@@ -71,6 +71,14 @@ class OrderConstant
         self::DELIVERY_METHOD_PICKUP => 'Store Pickup',
     ];
 
+    // Statuses in which a courier order can be booked with the courier: once it is confirmed,
+    // so the waybill can go on the label, up to when it is handed over
+    const array COURIER_BOOKABLE_STATUSES = [
+        self::STATUS_CONFIRMED,
+        self::STATUS_IN_PRODUCTION,
+        self::STATUS_READY_TO_DISPATCH,
+    ];
+
     // Delivery methods that send the order through a courier (and so need an address)
     const array COURIER_DELIVERY_METHODS = [
         self::DELIVERY_METHOD_FARDAR,

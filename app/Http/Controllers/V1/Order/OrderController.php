@@ -39,8 +39,8 @@ class OrderController extends Controller implements HasMiddleware
             new Middleware('permission:create order|edit order', only: ['deliveryOptions']),
             new Middleware('permission:create order', only: ['store']),
             new Middleware('permission:edit order', only: ['update']),
-            new Middleware('permission:update order status', only: ['updateStatus']),
             new Middleware('permission:delete order', only: ['destroy']),
+            new Middleware('permission:update order status', only: ['updateStatus', 'bookCourier']),
         ];
     }
 
@@ -276,6 +276,39 @@ class OrderController extends Controller implements HasMiddleware
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while fetching delivery options-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Book the order with the courier
+     *
+     * @param int $orderId
+     * @return JsonResponse
+     * @throws Throwable
+     */
+    public function bookCourier(int $orderId): JsonResponse
+    {
+        try {
+            Log::info('Courier booking request received for order: ' . $orderId);
+
+            $order = $this->orderService->bookCourier($orderId);
+
+            return $this->successResponse(
+                data: $order,
+                message: 'Order booked with the courier successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while booking the order with the courier-(controller): '
             );
 
             return $this->errorResponse(
