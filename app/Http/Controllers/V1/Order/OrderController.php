@@ -36,6 +36,7 @@ class OrderController extends Controller implements HasMiddleware
     {
         return [
             new Middleware('permission:view order', only: ['index', 'show']),
+            new Middleware('permission:create order|edit order', only: ['deliveryOptions']),
             new Middleware('permission:create order', only: ['store']),
             new Middleware('permission:edit order', only: ['update']),
             new Middleware('permission:update order status', only: ['updateStatus']),
@@ -56,6 +57,7 @@ class OrderController extends Controller implements HasMiddleware
             $search = $request->only([
                 'search',
                 'status',
+                'delivery_method',
                 'payment_method',
                 'payment_status',
                 'customer_id',
@@ -245,6 +247,35 @@ class OrderController extends Controller implements HasMiddleware
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while updating the order status-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve the delivery methods for the order form, with the courier fee rates
+     *
+     * @return JsonResponse
+     */
+    public function deliveryOptions(): JsonResponse
+    {
+        try {
+            $deliveryOptions = $this->orderService->deliveryOptions();
+
+            return $this->successResponse(
+                data: $deliveryOptions,
+                message: 'Delivery options retrieved successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching delivery options-(controller): '
             );
 
             return $this->errorResponse(

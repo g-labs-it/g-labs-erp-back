@@ -44,6 +44,10 @@ class OrderRepository
                             $query->whereIn('status', (array)$filterValue);
                             break;
 
+                        case 'delivery_method':
+                            $query->where('delivery_method', '=', $filterValue);
+                            break;
+
                         case 'payment_method':
                             $query->where('payment_method', '=', $filterValue);
                             break;
@@ -147,11 +151,13 @@ class OrderRepository
             $order->tenant_id = $orderData['tenant_id'];
             $order->customer_id = $orderData['customer_id'];
             $order->status = $orderData['status'];
+            $order->delivery_method = $orderData['delivery_method'];
             $order->recipient_name = $orderData['recipient_name'];
             $order->recipient_phone = $orderData['recipient_phone'];
             $order->recipient_phone_other = $orderData['recipient_phone_other'] ?? null;
-            $order->delivery_address = $orderData['delivery_address'];
+            $order->delivery_address = $orderData['delivery_address'] ?? null;
             $order->city = $orderData['city'] ?? null;
+            $order->package_weight = $orderData['package_weight'] ?? null;
             $order->delivery_date = $orderData['delivery_date'] ?? null;
             $order->payment_method = $orderData['payment_method'];
             $order->payment_status = $orderData['payment_status'];
@@ -193,12 +199,14 @@ class OrderRepository
         try {
             if (isset($orderData['customer_id'])) $order->customer_id = $orderData['customer_id'];
             if (isset($orderData['status'])) $order->status = $orderData['status'];
+            if (isset($orderData['delivery_method'])) $order->delivery_method = $orderData['delivery_method'];
             if (isset($orderData['recipient_name'])) $order->recipient_name = $orderData['recipient_name'];
             if (isset($orderData['recipient_phone'])) $order->recipient_phone = $orderData['recipient_phone'];
             if (array_key_exists('recipient_phone_other', $orderData))
                 $order->recipient_phone_other = $orderData['recipient_phone_other'];
-            if (isset($orderData['delivery_address'])) $order->delivery_address = $orderData['delivery_address'];
+            if (array_key_exists('delivery_address', $orderData)) $order->delivery_address = $orderData['delivery_address'];
             if (array_key_exists('city', $orderData)) $order->city = $orderData['city'];
+            if (array_key_exists('package_weight', $orderData)) $order->package_weight = $orderData['package_weight'];
             if (array_key_exists('delivery_date', $orderData)) $order->delivery_date = $orderData['delivery_date'];
             if (isset($orderData['payment_method'])) $order->payment_method = $orderData['payment_method'];
             if (isset($orderData['payment_status'])) $order->payment_status = $orderData['payment_status'];

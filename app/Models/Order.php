@@ -18,11 +18,13 @@ use Spatie\Activitylog\Support\LogOptions;
     'customer_id',
     'code',
     'status',
+    'delivery_method',
     'recipient_name',
     'recipient_phone',
     'recipient_phone_other',
     'delivery_address',
     'city',
+    'package_weight',
     'delivery_date',
     'payment_method',
     'payment_status',
@@ -38,7 +40,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'created_by',
     'updated_by',
 ])]
-#[Appends(['status_label', 'payment_method_label', 'payment_status_label'])]
+#[Appends(['status_label', 'delivery_method_label', 'payment_method_label', 'payment_status_label'])]
 class Order extends Model
 {
     use SoftDeletes, LogsActivity;
@@ -54,6 +56,8 @@ class Order extends Model
             'tenant_id' => 'integer',
             'customer_id' => 'integer',
             'status' => 'integer',
+            'delivery_method' => 'integer',
+            'package_weight' => 'decimal:3',
             'delivery_date' => 'date:Y-m-d',
             'payment_method' => 'integer',
             'payment_status' => 'integer',
@@ -119,6 +123,17 @@ class Order extends Model
     protected function statusLabel(): Attribute
     {
         return Attribute::get(fn() => OrderConstant::STATUSES[$this->status] ?? null);
+    }
+
+    /**
+     *
+     * Summary: Human-readable delivery method
+     *
+     * @return Attribute
+     */
+    protected function deliveryMethodLabel(): Attribute
+    {
+        return Attribute::get(fn() => OrderConstant::DELIVERY_METHODS[$this->delivery_method] ?? null);
     }
 
     /**

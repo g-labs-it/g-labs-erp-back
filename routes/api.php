@@ -117,6 +117,7 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('orders')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [OrderController::class, 'index']);
+        Route::get('delivery-options', [OrderController::class, 'deliveryOptions']);
         Route::get('{orderId}', [OrderController::class, 'show']);
         Route::post('/', [OrderController::class, 'store']);
         Route::put('{orderId}', [OrderController::class, 'update']);

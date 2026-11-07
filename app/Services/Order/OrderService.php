@@ -4,11 +4,13 @@ namespace App\Services\Order;
 
 use App\Constants\OrderConstant;
 use App\Constants\StockMovementConstant;
+use App\Constants\TenantIntegrationConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\Order;
 use App\Repositories\Order\OrderRepository;
 use App\Repositories\ProductVariant\ProductVariantRepository;
+use App\Repositories\TenantIntegration\TenantIntegrationRepository;
 use App\Services\Customer\CustomerService;
 use App\Services\StockMovement\StockMovementService;
 use Exception;
@@ -26,20 +28,24 @@ class OrderService
     protected ProductVariantRepository $productVariantRepository;
     protected StockMovementService $stockMovementService;
     protected CustomerService $customerService;
+    protected TenantIntegrationRepository $tenantIntegrationRepository;
 
     /**
      * @param OrderRepository $orderRepository
      * @param ProductVariantRepository $productVariantRepository
      * @param StockMovementService $stockMovementService
      * @param CustomerService $customerService
+     * @param TenantIntegrationRepository $tenantIntegrationRepository
      */
     public function __construct(
-        OrderRepository          $orderRepository,
-        ProductVariantRepository $productVariantRepository,
-        StockMovementService     $stockMovementService,
-        CustomerService          $customerService
+        OrderRepository             $orderRepository,
+        ProductVariantRepository    $productVariantRepository,
+        StockMovementService        $stockMovementService,
+        CustomerService             $customerService,
+        TenantIntegrationRepository $tenantIntegrationRepository
     )
     {
+        $this->tenantIntegrationRepository = $tenantIntegrationRepository;
         $this->orderRepository = $orderRepository;
         $this->productVariantRepository = $productVariantRepository;
         $this->stockMovementService = $stockMovementService;
@@ -140,6 +146,7 @@ class OrderService
             );
 
             $orderData = $this->resolveCustomer($orderData);
+            $orderData = $this->normalizeDelivery($orderData);
             $orderData = array_merge($orderData, $this->calculateTotals($orderData, $orderItems));
             $orderData['tenant_id'] = $tenantId;
             $orderData['status'] = $orderData['status'] ?? OrderConstant::STATUS_CONFIRMED;
@@ -214,6 +221,7 @@ class OrderService
             );
 
             $orderData = $this->resolveCustomer($orderData);
+            $orderData = $this->normalizeDelivery($orderData);
             $orderData = array_merge($orderData, $this->calculateTotals($orderData, $orderItems));
             $orderData['updated_by'] = Auth::id() ?? null;
 
@@ -312,7 +320,7 @@ class OrderService
             $fromStatus = $order->status;
             $toStatus = (int)$orderData['status'];
 
-            if (!in_array($toStatus, OrderConstant::TRANSITIONS[$fromStatus] ?? [], true)) {
+            if (!in_array($toStatus, OrderConstant::transitionsFor($fromStatus, $order->delivery_method), true)) {
                 throw ValidationException::withMessages([
                     'status' => 'A ' . strtolower($order->status_label) . ' order can\'t be marked '
                         . strtolower(OrderConstant::STATUSES[$toStatus]) . '.',
@@ -358,6 +366,85 @@ class OrderService
 
             throw $exception;
         }
+    }
+
+    /**
+     *
+     * Summary: Retrieve the delivery methods for the order form, with the courier fee rates
+     *
+     * @return array<int, array<string, mixed>>
+     * @throws Exception
+     */
+    public function deliveryOptions(): array
+    {
+        try {
+            $fardarIntegration = $this->tenantIntegrationRepository->findActiveByProvider(
+                tenantId: TenantContextHelper::requireTenantId(),
+                provider: TenantIntegrationConstant::PROVIDER_FARDAR
+            );
+
+            $fardarSettings = $fardarIntegration?->settings ?? [];
+
+            return [
+                [
+                    'value' => OrderConstant::DELIVERY_METHOD_FARDAR,
+                    'label' => OrderConstant::DELIVERY_METHODS[OrderConstant::DELIVERY_METHOD_FARDAR],
+                    'is_courier' => true,
+                    'is_connected' => $fardarIntegration !== null,
+                    'first_kg_fee' => $this->feeSetting(
+                        value: $fardarSettings['first_kg_fee'] ?? null,
+                        default: TenantIntegrationConstant::FARDAR_DEFAULT_FIRST_KG_FEE
+                    ),
+                    'additional_kg_fee' => $this->feeSetting(
+                        value: $fardarSettings['additional_kg_fee'] ?? null,
+                        default: TenantIntegrationConstant::FARDAR_DEFAULT_ADDITIONAL_KG_FEE
+                    ),
+                ],
+                [
+                    'value' => OrderConstant::DELIVERY_METHOD_PICKUP,
+                    'label' => OrderConstant::DELIVERY_METHODS[OrderConstant::DELIVERY_METHOD_PICKUP],
+                    'is_courier' => false,
+                ],
+            ];
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching delivery options-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: A fee rate from the integration settings, or the default when it isn't set
+     *
+     * @param mixed $value
+     * @param float $default
+     * @return float
+     */
+    private function feeSetting(mixed $value, float $default): float
+    {
+        return $value === null || $value === '' ? $default : round((float)$value, 2);
+    }
+
+    /**
+     *
+     * Summary: A collected order isn't sent by courier, so it has no package weight or delivery fee
+     *
+     * @param array $orderData
+     * @return array
+     */
+    private function normalizeDelivery(array $orderData): array
+    {
+        if ((int)$orderData['delivery_method'] === OrderConstant::DELIVERY_METHOD_PICKUP) {
+            $orderData['package_weight'] = null;
+            $orderData['delivery_fee'] = 0;
+        }
+
+        return $orderData;
     }
 
     /**

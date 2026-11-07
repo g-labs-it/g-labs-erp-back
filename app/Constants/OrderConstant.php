@@ -63,6 +63,19 @@ class OrderConstant
         self::STATUS_CANCELLED,
     ];
 
+    const int DELIVERY_METHOD_FARDAR = 1;
+    const int DELIVERY_METHOD_PICKUP = 2;
+
+    const array DELIVERY_METHODS = [
+        self::DELIVERY_METHOD_FARDAR => 'Fardar Express',
+        self::DELIVERY_METHOD_PICKUP => 'Store Pickup',
+    ];
+
+    // Delivery methods that send the order through a courier (and so need an address)
+    const array COURIER_DELIVERY_METHODS = [
+        self::DELIVERY_METHOD_FARDAR,
+    ];
+
     const int PAYMENT_METHOD_COD = 1;
     const int PAYMENT_METHOD_PREPAID = 2;
 
@@ -80,6 +93,29 @@ class OrderConstant
         self::PAYMENT_STATUS_PARTIAL => 'Partially Paid',
         self::PAYMENT_STATUS_PAID => 'Paid',
     ];
+
+    /**
+     *
+     * Summary: Where an order may move next. An order the customer collects skips the courier,
+     * so once it is ready it goes straight to delivered (collected) instead of dispatched.
+     *
+     * @param int $status
+     * @param int $deliveryMethod
+     * @return array<int, int>
+     */
+    public static function transitionsFor(int $status, int $deliveryMethod): array
+    {
+        $transitions = self::TRANSITIONS[$status] ?? [];
+
+        if ($deliveryMethod === self::DELIVERY_METHOD_PICKUP && $status === self::STATUS_READY_TO_DISPATCH) {
+            $transitions = array_map(
+                fn($nextStatus) => $nextStatus === self::STATUS_DISPATCHED ? self::STATUS_DELIVERED : $nextStatus,
+                $transitions
+            );
+        }
+
+        return $transitions;
+    }
 
     const int PRICE_TYPE_RETAIL = 1;
     const int PRICE_TYPE_WHOLESALE = 2;
