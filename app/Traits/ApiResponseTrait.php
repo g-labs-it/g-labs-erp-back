@@ -8,6 +8,7 @@ use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 trait ApiResponseTrait
 {
@@ -65,6 +66,18 @@ trait ApiResponseTrait
         if ($exception instanceof ModelNotFoundException) {
             $statusCode = 404;
             $message = MessageConstant::NOT_FOUND_RESPONSE_MESSAGE;
+        }
+
+        if ($exception instanceof ValidationException) {
+            return response()->json([
+                'status' => 'failed',
+                'message' => 'Validation errors',
+                'errors' => $exception->errors(),
+                'timestamp' => now()->toDateTimeString(),
+            ], 422, [
+                'Access-Control-Allow-Origin' => '*',
+                'Content-Type' => 'application/json',
+            ]);
         }
 
         $response = [

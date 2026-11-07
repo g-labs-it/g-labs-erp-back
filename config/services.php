@@ -28,6 +28,13 @@ return [
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
 
+    // Fardar Express parcel booking. Each tenant's client ID and API key are kept on its
+    // FARDAR tenant integration, not here.
+    'fardar' => [
+        'order_url' => env('FARDAR_ORDER_URL', 'https://www.fdedomestic.com/api/parcel/new_api_v1.php'),
+        'timeout' => (int)env('FARDAR_TIMEOUT', 20),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
