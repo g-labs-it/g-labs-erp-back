@@ -1,0 +1,84 @@
+<?php
+
+namespace App\Models;
+
+use App\Constants\OrderConstant;
+use Illuminate\Database\Eloquent\Attributes\Appends;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+#[Fillable([
+    'order_id',
+    'product_variant_id',
+    'product_name',
+    'variant_name',
+    'sku',
+    'price_type',
+    'unit_price',
+    'quantity',
+    'discount_type',
+    'discount_value',
+    'discount',
+    'line_total',
+    'remarks',
+    'position',
+])]
+#[Appends(['price_type_label'])]
+class OrderItem extends Model
+{
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'order_id' => 'integer',
+            'product_variant_id' => 'integer',
+            'price_type' => 'integer',
+            'unit_price' => 'decimal:2',
+            'quantity' => 'decimal:3',
+            'discount_type' => 'integer',
+            'discount_value' => 'decimal:2',
+            'discount' => 'decimal:2',
+            'line_total' => 'decimal:2',
+            'position' => 'integer',
+        ];
+    }
+
+    /**
+     *
+     * Summary: Human-readable price type
+     *
+     * @return Attribute
+     */
+    protected function priceTypeLabel(): Attribute
+    {
+        return Attribute::get(fn() => OrderConstant::PRICE_TYPES[$this->price_type] ?? null);
+    }
+
+    /**
+     *
+     * Summary: Get the order this item belongs to
+     *
+     * @return BelongsTo
+     */
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    /**
+     *
+     * Summary: Get the variant that was sold
+     *
+     * @return BelongsTo
+     */
+    public function productVariant(): BelongsTo
+    {
+        return $this->belongsTo(ProductVariant::class)->withTrashed();
+    }
+}

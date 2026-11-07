@@ -33,11 +33,16 @@ class TenantIntegrationConstant
 
     const array SETTING_FIELDS = [
         self::PROVIDER_KOOMBIYO => [],
-        self::PROVIDER_FARDAR => [],
+        self::PROVIDER_FARDAR => ['first_kg_fee', 'additional_kg_fee'],
         self::PROVIDER_SMS_GATEWAY => ['sender_mask'],
         self::PROVIDER_WHATSAPP_CLOUD => ['phone_number_id', 'business_account_id'],
         self::PROVIDER_EMAIL_SMTP => ['host', 'port', 'encryption', 'username', 'from_address', 'from_name'],
     ];
+
+    // Fardar Express charges for the first kg, then for each started kg after it. These are used
+    // until the tenant sets its own rates on the integration.
+    const float FARDAR_DEFAULT_FIRST_KG_FEE = 450;
+    const float FARDAR_DEFAULT_ADDITIONAL_KG_FEE = 125;
 
     const string SMTP_ENCRYPTION_TLS = 'tls';
     const string SMTP_ENCRYPTION_SSL = 'ssl';
@@ -63,6 +68,11 @@ class TenantIntegrationConstant
 
         foreach (self::SETTING_FIELDS[$provider] ?? [] as $field) {
             $rules['settings.' . $field] = ['nullable', 'string', 'max:255'];
+        }
+
+        if ($provider === self::PROVIDER_FARDAR) {
+            $rules['settings.first_kg_fee'] = ['nullable', 'numeric', 'min:0', 'max:100000'];
+            $rules['settings.additional_kg_fee'] = ['nullable', 'numeric', 'min:0', 'max:100000'];
         }
 
         if ($provider === self::PROVIDER_EMAIL_SMTP) {

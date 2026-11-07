@@ -2,6 +2,7 @@
 
 namespace App\Repositories\TenantIntegration;
 
+use App\Constants\TenantIntegrationConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Models\TenantIntegration;
 use Exception;
@@ -171,6 +172,33 @@ class TenantIntegrationRepository
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while deleting the tenant integration-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve the tenant's active integration for a provider, if it has one
+     *
+     * @param int $tenantId
+     * @param string $provider
+     * @return TenantIntegration|null
+     * @throws Exception
+     */
+    public function findActiveByProvider(int $tenantId, string $provider): TenantIntegration|null
+    {
+        try {
+            return TenantIntegration::where('tenant_id', '=', $tenantId)
+                ->where('provider', '=', $provider)
+                ->where('is_active', '=', TenantIntegrationConstant::ACTIVE)
+                ->first();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching an active tenant integration-(repository): '
             );
 
             throw $exception;
