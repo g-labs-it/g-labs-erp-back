@@ -117,11 +117,11 @@ Route::prefix('v1')->group(function () {
 
     Route::prefix('orders')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [OrderController::class, 'index']);
+        Route::get('delivery-options', [OrderController::class, 'deliveryOptions']);
         Route::get('{orderId}', [OrderController::class, 'show']);
         Route::post('/', [OrderController::class, 'store']);
         Route::delete('{orderId}', [OrderController::class, 'destroy']);
         Route::put('{orderId}', [OrderController::class, 'update']);
-        Route::get('delivery-options', [OrderController::class, 'deliveryOptions']);
         Route::put('{orderId}/status', [OrderController::class, 'updateStatus']);
         Route::post('{orderId}/book-courier', [OrderController::class, 'bookCourier']);
     });
