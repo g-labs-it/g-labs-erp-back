@@ -122,6 +122,7 @@ class OrderService
                 ]),
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
+                'invoice:id,order_id,code',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ]);
@@ -333,6 +334,12 @@ class OrderService
             if ($this->orderPaymentRepository->totalFor($order->id) > 0) {
                 throw ValidationException::withMessages([
                     'status' => 'This order has payments recorded. Delete its payments first.',
+                ]);
+            }
+
+            if ($order->invoice()->exists()) {
+                throw ValidationException::withMessages([
+                    'status' => 'This order has an invoice, so it can\'t be deleted.',
                 ]);
             }
 

@@ -27,6 +27,7 @@ class OrderRepository
         try {
             $query = Order::with([
                 'customer:id,code,name',
+                'invoice:id,order_id,code',
             ])->withCount('items')->orderBy('id', 'DESC');
 
             if ($search) {
