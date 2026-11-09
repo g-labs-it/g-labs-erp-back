@@ -2,6 +2,7 @@
 
 namespace App\Services\TenantIntegration;
 
+use App\Constants\OrderConstant;
 use App\Constants\TenantIntegrationConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
@@ -11,6 +12,7 @@ use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 
 class TenantIntegrationService
 {
@@ -94,7 +96,11 @@ class TenantIntegrationService
                 TenantIntegrationConstant::ACTIVE;
             $tenantIntegrationData['created_by'] = Auth::id() ?? null;
 
-            return $this->tenantIntegrationRepository->store($tenantIntegrationData);
+            $tenantIntegration = $this->tenantIntegrationRepository->store($tenantIntegrationData);
+
+            $this->clearDeliveryOptionsCache($tenantIntegrationData['tenant_id']);
+
+            return $tenantIntegration;
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -119,8 +125,10 @@ class TenantIntegrationService
     public function update(int $tenantIntegrationId, array $tenantIntegrationData): TenantIntegration
     {
         try {
+            $tenantId = TenantContextHelper::requireTenantId();
+
             $tenantIntegration = $this->tenantIntegrationRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
+                tenantId: $tenantId,
                 tenantIntegrationId: $tenantIntegrationId
             );
 
@@ -138,7 +146,14 @@ class TenantIntegrationService
                 TenantIntegrationConstant::ACTIVE;
             $tenantIntegrationData['updated_by'] = Auth::id() ?? null;
 
-            return $this->tenantIntegrationRepository->update($tenantIntegration, $tenantIntegrationData);
+            $tenantIntegration = $this->tenantIntegrationRepository->update(
+                tenantIntegration: $tenantIntegration,
+                tenantIntegrationData: $tenantIntegrationData
+            );
+
+            $this->clearDeliveryOptionsCache($tenantId);
+
+            return $tenantIntegration;
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -161,12 +176,18 @@ class TenantIntegrationService
     public function destroy(int $tenantIntegrationId): bool
     {
         try {
+            $tenantId = TenantContextHelper::requireTenantId();
+
             $tenantIntegration = $this->tenantIntegrationRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
+                tenantId: $tenantId,
                 tenantIntegrationId: $tenantIntegrationId
             );
 
-            return $this->tenantIntegrationRepository->destroy($tenantIntegration);
+            $deleted = $this->tenantIntegrationRepository->destroy($tenantIntegration);
+
+            $this->clearDeliveryOptionsCache($tenantId);
+
+            return $deleted;
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -176,5 +197,17 @@ class TenantIntegrationService
 
             throw $exception;
         }
+    }
+
+    /**
+     *
+     * Summary: Clear the delivery option cache
+     *
+     * @param int $tenantId
+     * @return void
+     */
+    private function clearDeliveryOptionsCache(int $tenantId): void
+    {
+        Cache::forget(OrderConstant::deliveryOptionsCacheKey($tenantId));
     }
 }
