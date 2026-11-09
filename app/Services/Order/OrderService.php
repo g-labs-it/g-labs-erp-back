@@ -315,10 +315,6 @@ class OrderService
      */
     public function updateStatus(int $orderId, array $orderData): Order
     {
-        if ((int)$orderData['status'] === OrderConstant::STATUS_DISPATCHED && $this->needsCourierBooking($orderId)) {
-            $this->bookCourier($orderId);
-        }
-
         try {
             DB::beginTransaction();
 
@@ -334,6 +330,17 @@ class OrderService
                 throw ValidationException::withMessages([
                     'status' => 'A ' . strtolower($order->status_label) . ' order can\'t be marked '
                         . strtolower(OrderConstant::STATUSES[$toStatus]) . '.',
+                ]);
+            }
+
+            if (in_array($order->delivery_method, OrderConstant::COURIER_DELIVERY_METHODS, true) &&
+                in_array($toStatus, OrderConstant::COURIER_BOOKING_REQUIRED_STATUSES, true) &&
+                !$order->courier_waybill
+            ) {
+                throw ValidationException::withMessages([
+                    'courier' => 'Book this order with '
+                        . OrderConstant::DELIVERY_METHODS[$order->delivery_method]
+                        . ' before marking it ' . strtolower(OrderConstant::STATUSES[$toStatus]) . '.',
                 ]);
             }
 
@@ -838,35 +845,6 @@ class OrderService
 
             throw $exception;
         }
-    }
-
-    /**
-     *
-     * Summary: Whether dispatching the order should book it with Fardar first: a courier order
-     * with no waybill yet, for a tenant that has Fardar connected. Without the integration the
-     * order is dispatched as it is (booked by hand).
-     *
-     * @param int $orderId
-     * @return bool
-     * @throws Exception
-     */
-    private function needsCourierBooking(int $orderId): bool
-    {
-        $order = $this->orderRepository->show(
-            tenantId: TenantContextHelper::requireTenantId(),
-            orderId: $orderId
-        );
-
-        if (!in_array($order->delivery_method, OrderConstant::COURIER_DELIVERY_METHODS, true) ||
-            $order->courier_waybill
-        ) {
-            return false;
-        }
-
-        return $this->tenantIntegrationRepository->findActiveByProvider(
-                tenantId: $order->tenant_id,
-                provider: TenantIntegrationConstant::PROVIDER_FARDAR
-            ) !== null;
     }
 
     /**
