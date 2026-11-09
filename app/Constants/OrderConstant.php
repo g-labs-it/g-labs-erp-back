@@ -84,6 +84,10 @@ class OrderConstant
         self::DELIVERY_METHOD_FARDAR,
     ];
 
+    // Delivery options are cached per tenant until the tenant's integrations change,
+    // with a day's expiry in case the table is changed some other way
+    const int DELIVERY_OPTIONS_CACHE_SECONDS = 86400;
+
     const int PAYMENT_METHOD_COD = 1;
     const int PAYMENT_METHOD_PREPAID = 2;
 
@@ -101,6 +105,18 @@ class OrderConstant
         self::PAYMENT_STATUS_PARTIAL => 'Partially Paid',
         self::PAYMENT_STATUS_PAID => 'Paid',
     ];
+
+    /**
+     *
+     * Summary: The cache key for a tenant's delivery options
+     *
+     * @param int $tenantId
+     * @return string
+     */
+    public static function deliveryOptionsCacheKey(int $tenantId): string
+    {
+        return 'tenant:' . $tenantId . ':delivery-options';
+    }
 
     /**
      *

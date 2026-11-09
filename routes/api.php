@@ -15,6 +15,7 @@ use App\Http\Controllers\V1\Product\ProductController;
 use App\Http\Controllers\V1\ProductVariant\ProductVariantController;
 use App\Http\Controllers\V1\StockMovement\StockMovementController;
 use App\Http\Controllers\V1\Order\OrderController;
+use App\Http\Controllers\V1\City\CityController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -113,6 +114,10 @@ Route::prefix('v1')->group(function () {
     Route::prefix('stock-movements')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [StockMovementController::class, 'index']);
         Route::post('/', [StockMovementController::class, 'store']);
+    });
+
+    Route::prefix('cities')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [CityController::class, 'index']);
     });
 
     Route::prefix('orders')->middleware('auth:sanctum')->group(function () {
