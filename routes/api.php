@@ -17,6 +17,7 @@ use App\Http\Controllers\V1\StockMovement\StockMovementController;
 use App\Http\Controllers\V1\Order\OrderController;
 use App\Http\Controllers\V1\City\CityController;
 use App\Http\Controllers\V1\OrderPayment\OrderPaymentController;
+use App\Http\Controllers\V1\Invoice\InvoiceController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -132,5 +133,11 @@ Route::prefix('v1')->group(function () {
         Route::post('{orderId}/book-courier', [OrderController::class, 'bookCourier']);
         Route::post('{orderId}/payments', [OrderPaymentController::class, 'store']);
         Route::delete('{orderId}/payments/{orderPaymentId}', [OrderPaymentController::class, 'destroy']);
+        Route::post('{orderId}/invoice', [InvoiceController::class, 'store']);
+    });
+
+    Route::prefix('invoices')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [InvoiceController::class, 'index']);
+        Route::get('{invoiceId}/pdf', [InvoiceController::class, 'pdf']);
     });
 });

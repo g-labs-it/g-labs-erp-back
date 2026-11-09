@@ -12,6 +12,9 @@ use Spatie\Activitylog\Support\LogOptions;
     'tenant_id',
     'currency',
     'timezone',
+    'invoice_bank_details',
+    'invoice_terms',
+    'invoice_color',
     'created_by',
     'updated_by',
 ])]
