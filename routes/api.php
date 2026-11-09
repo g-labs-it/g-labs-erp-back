@@ -16,6 +16,7 @@ use App\Http\Controllers\V1\ProductVariant\ProductVariantController;
 use App\Http\Controllers\V1\StockMovement\StockMovementController;
 use App\Http\Controllers\V1\Order\OrderController;
 use App\Http\Controllers\V1\City\CityController;
+use App\Http\Controllers\V1\OrderPayment\OrderPaymentController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -129,5 +130,7 @@ Route::prefix('v1')->group(function () {
         Route::put('{orderId}', [OrderController::class, 'update']);
         Route::put('{orderId}/status', [OrderController::class, 'updateStatus']);
         Route::post('{orderId}/book-courier', [OrderController::class, 'bookCourier']);
+        Route::post('{orderId}/payments', [OrderPaymentController::class, 'store']);
+        Route::delete('{orderId}/payments/{orderPaymentId}', [OrderPaymentController::class, 'destroy']);
     });
 });

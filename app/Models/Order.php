@@ -207,6 +207,17 @@ class Order extends Model
 
     /**
      *
+     * Summary: Get the payments received for this order
+     *
+     * @return HasMany
+     */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(OrderPayment::class)->orderBy('paid_at')->orderBy('id');
+    }
+
+    /**
+     *
      * Summary: Get the user who created this order
      *
      * @return BelongsTo
