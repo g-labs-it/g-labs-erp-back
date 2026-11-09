@@ -79,6 +79,14 @@ class OrderConstant
         self::STATUS_READY_TO_DISPATCH,
     ];
 
+    // Statuses a courier order can only move to once it is booked with the courier (has a waybill).
+    // Returned is left out so a return is never blocked.
+    const array COURIER_BOOKING_REQUIRED_STATUSES = [
+        self::STATUS_READY_TO_DISPATCH,
+        self::STATUS_DISPATCHED,
+        self::STATUS_DELIVERED,
+    ];
+
     // Delivery methods that send the order through a courier (and so need an address)
     const array COURIER_DELIVERY_METHODS = [
         self::DELIVERY_METHOD_FARDAR,
