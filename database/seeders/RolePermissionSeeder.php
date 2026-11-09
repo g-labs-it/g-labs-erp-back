@@ -72,6 +72,10 @@ class RolePermissionSeeder extends Seeder
             'create order payment',
             'delete order payment',
 
+            // Invoice
+            'view invoice',
+            'create invoice',
+
             // Business Settings
             'view tenant setting',
             'edit tenant setting',
@@ -122,6 +126,8 @@ class RolePermissionSeeder extends Seeder
             'delete order',
             'create order payment',
             'delete order payment',
+            'view invoice',
+            'create invoice',
             'view tenant setting',
             'edit tenant setting',
             'view tenant integration',
@@ -149,6 +155,8 @@ class RolePermissionSeeder extends Seeder
             'update order status',
             'create order payment',
             'delete order payment',
+            'view invoice',
+            'create invoice',
             'view tenant setting',
             'view dashboard',
         ]);
@@ -164,6 +172,8 @@ class RolePermissionSeeder extends Seeder
             'edit order',
             'update order status',
             'create order payment',
+            'view invoice',
+            'create invoice',
             'view dashboard',
         ]);
 

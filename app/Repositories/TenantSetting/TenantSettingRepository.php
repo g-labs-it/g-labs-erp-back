@@ -47,8 +47,14 @@ class TenantSettingRepository
     public function update(TenantSetting $tenantSetting, array $tenantSettingData): TenantSetting
     {
         try {
-            $tenantSetting->currency = $tenantSettingData['currency'];
-            $tenantSetting->timezone = $tenantSettingData['timezone'];
+            if (isset($tenantSettingData['currency'])) $tenantSetting->currency = $tenantSettingData['currency'];
+            if (isset($tenantSettingData['timezone'])) $tenantSetting->timezone = $tenantSettingData['timezone'];
+            if (array_key_exists('invoice_bank_details', $tenantSettingData)) $tenantSetting->invoice_bank_details =
+                $tenantSettingData['invoice_bank_details'];
+            if (array_key_exists('invoice_terms', $tenantSettingData)) $tenantSetting->invoice_terms =
+                $tenantSettingData['invoice_terms'];
+            if (array_key_exists('invoice_color', $tenantSettingData)) $tenantSetting->invoice_color =
+                $tenantSettingData['invoice_color'];
             $tenantSetting->updated_by = $tenantSettingData['updated_by'];
             $tenantSetting->save();
 
