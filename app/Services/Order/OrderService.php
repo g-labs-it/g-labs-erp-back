@@ -19,6 +19,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -380,6 +381,7 @@ class OrderService
     /**
      *
      * Summary: Retrieve the delivery methods for the order form, with the courier fee rates
+     * Cached per tenant; TenantIntegrationService clears it when an integration is saved or deleted
      *
      * @return array<int, array<string, mixed>>
      * @throws Exception
@@ -387,34 +389,13 @@ class OrderService
     public function deliveryOptions(): array
     {
         try {
-            $fardarIntegration = $this->tenantIntegrationRepository->findActiveByProvider(
-                tenantId: TenantContextHelper::requireTenantId(),
-                provider: TenantIntegrationConstant::PROVIDER_FARDAR
+            $tenantId = TenantContextHelper::requireTenantId();
+
+            return Cache::remember(
+                OrderConstant::deliveryOptionsCacheKey($tenantId),
+                OrderConstant::DELIVERY_OPTIONS_CACHE_SECONDS,
+                fn() => $this->buildDeliveryOptions($tenantId)
             );
-
-            $fardarSettings = $fardarIntegration?->settings ?? [];
-
-            return [
-                [
-                    'value' => OrderConstant::DELIVERY_METHOD_FARDAR,
-                    'label' => OrderConstant::DELIVERY_METHODS[OrderConstant::DELIVERY_METHOD_FARDAR],
-                    'is_courier' => true,
-                    'is_connected' => $fardarIntegration !== null,
-                    'first_kg_fee' => $this->feeSetting(
-                        value: $fardarSettings['first_kg_fee'] ?? null,
-                        default: TenantIntegrationConstant::FARDAR_DEFAULT_FIRST_KG_FEE
-                    ),
-                    'additional_kg_fee' => $this->feeSetting(
-                        value: $fardarSettings['additional_kg_fee'] ?? null,
-                        default: TenantIntegrationConstant::FARDAR_DEFAULT_ADDITIONAL_KG_FEE
-                    ),
-                ],
-                [
-                    'value' => OrderConstant::DELIVERY_METHOD_PICKUP,
-                    'label' => OrderConstant::DELIVERY_METHODS[OrderConstant::DELIVERY_METHOD_PICKUP],
-                    'is_courier' => false,
-                ],
-            ];
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -424,6 +405,47 @@ class OrderService
 
             throw $exception;
         }
+    }
+
+    /**
+     *
+     * Summary: Build the delivery options from the tenant's Fardar integration, or the default
+     * fee rates when it isn't connected
+     *
+     * @param int $tenantId
+     * @return array<int, array<string, mixed>>
+     * @throws Exception
+     */
+    private function buildDeliveryOptions(int $tenantId): array
+    {
+        $fardarIntegration = $this->tenantIntegrationRepository->findActiveByProvider(
+            tenantId: $tenantId,
+            provider: TenantIntegrationConstant::PROVIDER_FARDAR
+        );
+
+        $fardarSettings = $fardarIntegration?->settings ?? [];
+
+        return [
+            [
+                'value' => OrderConstant::DELIVERY_METHOD_FARDAR,
+                'label' => OrderConstant::DELIVERY_METHODS[OrderConstant::DELIVERY_METHOD_FARDAR],
+                'is_courier' => true,
+                'is_connected' => $fardarIntegration !== null,
+                'first_kg_fee' => $this->feeSetting(
+                    value: $fardarSettings['first_kg_fee'] ?? null,
+                    default: TenantIntegrationConstant::FARDAR_DEFAULT_FIRST_KG_FEE
+                ),
+                'additional_kg_fee' => $this->feeSetting(
+                    value: $fardarSettings['additional_kg_fee'] ?? null,
+                    default: TenantIntegrationConstant::FARDAR_DEFAULT_ADDITIONAL_KG_FEE
+                ),
+            ],
+            [
+                'value' => OrderConstant::DELIVERY_METHOD_PICKUP,
+                'label' => OrderConstant::DELIVERY_METHODS[OrderConstant::DELIVERY_METHOD_PICKUP],
+                'is_courier' => false,
+            ],
+        ];
     }
 
     /**
