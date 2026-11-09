@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Order;
 
 use App\Constants\OrderConstant;
+use App\Constants\OrderPaymentConstant;
 use App\Helpers\PhoneNumberHelper;
 use App\Http\Requests\BaseRequest;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -86,7 +87,13 @@ class StoreOrderRequest extends BaseRequest
             ],
             'paid_amount' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'remarks' => ['nullable', 'string', 'max:1000'],
-
+            'advance_payment_method' => [
+                'nullable',
+                Rule::requiredIf((float)$this->input('paid_amount') > 0),
+                'integer',
+                Rule::in(array_keys(OrderPaymentConstant::METHODS)),
+            ],
+            'advance_reference' => ['nullable', 'string', 'max:100'],
             'order_items' => ['required', 'array', 'min:1', 'max:100'],
             'order_items.*.product_variant_id' => [
                 'required',
@@ -152,6 +159,7 @@ class StoreOrderRequest extends BaseRequest
             'city.required' => 'The city is required for courier orders.',
             'package_weight.gt' => 'The weight must be more than zero.',
             'delivery_fee.required' => 'Enter the delivery fee for courier orders.',
+            'advance_payment_method.required' => 'Choose how the advance was paid.',
             'order_items.required' => 'Add at least one item.',
             'order_items.*.product_variant_id.distinct' => 'This item is already on the order.',
             'order_items.*.quantity.gt' => 'The quantity must be more than zero.',

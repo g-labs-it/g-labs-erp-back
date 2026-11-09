@@ -18,7 +18,13 @@ class UpdateOrderRequest extends StoreOrderRequest
             'order_items.*.id' => ['nullable', 'integer', 'distinct'],
         ]);
 
-        unset($rules['status']);
+        // Payments of an existing order are recorded from the order itself, not by editing it
+        unset(
+            $rules['status'],
+            $rules['paid_amount'],
+            $rules['advance_payment_method'],
+            $rules['advance_reference']
+        );
 
         return $rules;
     }

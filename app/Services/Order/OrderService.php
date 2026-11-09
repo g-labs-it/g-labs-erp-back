@@ -3,12 +3,15 @@
 namespace App\Services\Order;
 
 use App\Constants\OrderConstant;
+use App\Constants\OrderPaymentConstant;
 use App\Constants\StockMovementConstant;
 use App\Constants\TenantIntegrationConstant;
+use App\Constants\TenantSettingConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\Order;
 use App\Repositories\Order\OrderRepository;
+use App\Repositories\OrderPayment\OrderPaymentRepository;
 use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\TenantIntegration\TenantIntegrationRepository;
 use App\Services\Courier\FardarCourierService;
@@ -32,6 +35,7 @@ class OrderService
     protected CustomerService $customerService;
     protected TenantIntegrationRepository $tenantIntegrationRepository;
     protected FardarCourierService $fardarCourierService;
+    protected OrderPaymentRepository $orderPaymentRepository;
 
     /**
      * @param OrderRepository $orderRepository
@@ -40,6 +44,7 @@ class OrderService
      * @param CustomerService $customerService
      * @param TenantIntegrationRepository $tenantIntegrationRepository
      * @param FardarCourierService $fardarCourierService
+     * @param OrderPaymentRepository $orderPaymentRepository
      */
     public function __construct(
         OrderRepository             $orderRepository,
@@ -47,9 +52,11 @@ class OrderService
         StockMovementService        $stockMovementService,
         CustomerService             $customerService,
         TenantIntegrationRepository $tenantIntegrationRepository,
-        FardarCourierService        $fardarCourierService
+        FardarCourierService        $fardarCourierService,
+        OrderPaymentRepository      $orderPaymentRepository
     )
     {
+        $this->orderPaymentRepository = $orderPaymentRepository;
         $this->tenantIntegrationRepository = $tenantIntegrationRepository;
         $this->fardarCourierService = $fardarCourierService;
         $this->orderRepository = $orderRepository;
@@ -114,6 +121,7 @@ class OrderService
                     'deleted_at',
                 ]),
                 'statusHistories.createdBy:id,name',
+                'payments.createdBy:id,name',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ]);
@@ -153,7 +161,12 @@ class OrderService
 
             $orderData = $this->resolveCustomer($orderData);
             $orderData = $this->normalizeDelivery($orderData);
-            $orderData = array_merge($orderData, $this->calculateTotals($orderData, $orderItems));
+            $orderData = array_merge($orderData, $this->calculateTotals(
+                orderData: $orderData,
+                orderItems: $orderItems,
+                paidAmount: round((float)($orderData['paid_amount'] ?? 0), 2),
+                overpaidMessage: 'The advance can\'t be more than the order total.'
+            ));
             $orderData['tenant_id'] = $tenantId;
             $orderData['status'] = $orderData['status'] ?? OrderConstant::STATUS_CONFIRMED;
             $orderData['created_by'] = Auth::id() ?? null;
@@ -161,6 +174,19 @@ class OrderService
             $order = $this->orderRepository->store($orderData);
 
             $this->orderRepository->syncOrderItems($order, $orderItems);
+
+            if ($order->paid_amount > 0) {
+                $this->orderPaymentRepository->store([
+                    'tenant_id' => $tenantId,
+                    'order_id' => $order->id,
+                    'amount' => $order->paid_amount,
+                    'payment_method' => $orderData['advance_payment_method'],
+                    'reference' => $orderData['advance_reference'] ?? null,
+                    'description' => OrderPaymentConstant::ADVANCE_DESCRIPTION,
+                    'paid_at' => now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString(),
+                    'created_by' => Auth::id() ?? null,
+                ]);
+            }
 
             $this->orderRepository->storeStatusHistory([
                 'order_id' => $order->id,
@@ -218,6 +244,14 @@ class OrderService
                 ]);
             }
 
+            if ($order->courier_waybill) {
+                throw ValidationException::withMessages([
+                    'status' => 'This order is booked with '
+                        . (OrderConstant::DELIVERY_METHODS[$order->delivery_method] ?? 'the courier')
+                        . ' (waybill ' . $order->courier_waybill . '), so it can no longer be edited.',
+                ]);
+            }
+
             $existingItems = $this->orderRepository->itemsFor($order->id)->keyBy('id');
 
             $orderItems = $this->buildItems(
@@ -226,9 +260,17 @@ class OrderService
                 existingItems: $existingItems
             );
 
+            $paidAmount = $this->orderPaymentRepository->totalFor($order->id);
+
             $orderData = $this->resolveCustomer($orderData);
             $orderData = $this->normalizeDelivery($orderData);
-            $orderData = array_merge($orderData, $this->calculateTotals($orderData, $orderItems));
+            $orderData = array_merge($orderData, $this->calculateTotals(
+                orderData: $orderData,
+                orderItems: $orderItems,
+                paidAmount: $paidAmount,
+                overpaidMessage: 'Rs. ' . number_format($paidAmount, 2) . ' is already paid for this order, '
+                . 'more than the new total. Delete a payment first.'
+            ));
             $orderData['updated_by'] = Auth::id() ?? null;
 
             $order = $this->orderRepository->update($order, $orderData);
@@ -288,6 +330,12 @@ class OrderService
                 ]);
             }
 
+            if ($this->orderPaymentRepository->totalFor($order->id) > 0) {
+                throw ValidationException::withMessages([
+                    'status' => 'This order has payments recorded. Delete its payments first.',
+                ]);
+            }
+
             $deleted = $this->orderRepository->destroy($order);
 
             DB::commit();
@@ -315,10 +363,6 @@ class OrderService
      */
     public function updateStatus(int $orderId, array $orderData): Order
     {
-        if ((int)$orderData['status'] === OrderConstant::STATUS_DISPATCHED && $this->needsCourierBooking($orderId)) {
-            $this->bookCourier($orderId);
-        }
-
         try {
             DB::beginTransaction();
 
@@ -334,6 +378,17 @@ class OrderService
                 throw ValidationException::withMessages([
                     'status' => 'A ' . strtolower($order->status_label) . ' order can\'t be marked '
                         . strtolower(OrderConstant::STATUSES[$toStatus]) . '.',
+                ]);
+            }
+
+            if (in_array($order->delivery_method, OrderConstant::COURIER_DELIVERY_METHODS, true) &&
+                in_array($toStatus, OrderConstant::COURIER_BOOKING_REQUIRED_STATUSES, true) &&
+                !$order->courier_waybill
+            ) {
+                throw ValidationException::withMessages([
+                    'courier' => 'Book this order with '
+                        . OrderConstant::DELIVERY_METHODS[$order->delivery_method]
+                        . ' before marking it ' . strtolower(OrderConstant::STATUSES[$toStatus]) . '.',
                 ]);
             }
 
@@ -587,14 +642,23 @@ class OrderService
 
     /**
      *
-     * Summary: Order totals and payment status, worked out on the server from the saved items
+     * Summary: Order totals and payment status, worked out on the server from the saved items.
+     * The paid amount comes from the order's payments (or the advance on a new order), for COD and
+     * prepaid orders alike; what is left is collected by the courier on a COD order
      *
      * @param array $orderData
      * @param array $orderItems
+     * @param float $paidAmount
+     * @param string $overpaidMessage
      * @return array<string, mixed>
      * @throws ValidationException
      */
-    private function calculateTotals(array $orderData, array $orderItems): array
+    private function calculateTotals(
+        array  $orderData,
+        array  $orderItems,
+        float  $paidAmount,
+        string $overpaidMessage
+    ): array
     {
         $subtotal = round(array_sum(array_column($orderItems, 'line_total')), 2);
         $discountType = (int)($orderData['discount_type'] ?? OrderConstant::DISCOUNT_TYPE_AMOUNT);
@@ -612,22 +676,10 @@ class OrderService
         $total = round($subtotal - $discount + $deliveryFee, 2);
         $isCod = (int)$orderData['payment_method'] === OrderConstant::PAYMENT_METHOD_COD;
 
-        $paidAmount = $isCod ? round((float)($orderData['paid_amount'] ?? 0), 2) : $total;
-
         if ($paidAmount > $total) {
             throw ValidationException::withMessages([
-                'paid_amount' => 'The advance can\'t be more than the order total.',
+                'paid_amount' => $overpaidMessage,
             ]);
-        }
-
-        if ($paidAmount >= $total) {
-            $paymentStatus = OrderConstant::PAYMENT_STATUS_PAID;
-
-        } elseif ($paidAmount > 0) {
-            $paymentStatus = OrderConstant::PAYMENT_STATUS_PARTIAL;
-
-        } else {
-            $paymentStatus = OrderConstant::PAYMENT_STATUS_UNPAID;
         }
 
         return [
@@ -639,7 +691,7 @@ class OrderService
             'total' => $total,
             'paid_amount' => $paidAmount,
             'cod_amount' => $isCod ? round($total - $paidAmount, 2) : 0,
-            'payment_status' => $paymentStatus,
+            'payment_status' => OrderConstant::paymentStatusFor($paidAmount, $total),
         ];
     }
 
@@ -838,35 +890,6 @@ class OrderService
 
             throw $exception;
         }
-    }
-
-    /**
-     *
-     * Summary: Whether dispatching the order should book it with Fardar first: a courier order
-     * with no waybill yet, for a tenant that has Fardar connected. Without the integration the
-     * order is dispatched as it is (booked by hand).
-     *
-     * @param int $orderId
-     * @return bool
-     * @throws Exception
-     */
-    private function needsCourierBooking(int $orderId): bool
-    {
-        $order = $this->orderRepository->show(
-            tenantId: TenantContextHelper::requireTenantId(),
-            orderId: $orderId
-        );
-
-        if (!in_array($order->delivery_method, OrderConstant::COURIER_DELIVERY_METHODS, true) ||
-            $order->courier_waybill
-        ) {
-            return false;
-        }
-
-        return $this->tenantIntegrationRepository->findActiveByProvider(
-                tenantId: $order->tenant_id,
-                provider: TenantIntegrationConstant::PROVIDER_FARDAR
-            ) !== null;
     }
 
     /**

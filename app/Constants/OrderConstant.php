@@ -79,6 +79,14 @@ class OrderConstant
         self::STATUS_READY_TO_DISPATCH,
     ];
 
+    // Statuses a courier order can only move to once it is booked with the courier (has a waybill).
+    // Returned is left out so a return is never blocked.
+    const array COURIER_BOOKING_REQUIRED_STATUSES = [
+        self::STATUS_READY_TO_DISPATCH,
+        self::STATUS_DISPATCHED,
+        self::STATUS_DELIVERED,
+    ];
+
     // Delivery methods that send the order through a courier (and so need an address)
     const array COURIER_DELIVERY_METHODS = [
         self::DELIVERY_METHOD_FARDAR,
@@ -87,6 +95,12 @@ class OrderConstant
     // Delivery options are cached per tenant until the tenant's integrations change,
     // with a day's expiry in case the table is changed some other way
     const int DELIVERY_OPTIONS_CACHE_SECONDS = 86400;
+
+    // Statuses in which an order takes no more payments
+    const array PAYMENT_CLOSED_STATUSES = [
+        self::STATUS_CANCELLED,
+        self::STATUS_RETURNED,
+    ];
 
     const int PAYMENT_METHOD_COD = 1;
     const int PAYMENT_METHOD_PREPAID = 2;
@@ -105,6 +119,23 @@ class OrderConstant
         self::PAYMENT_STATUS_PARTIAL => 'Partially Paid',
         self::PAYMENT_STATUS_PAID => 'Paid',
     ];
+
+    /**
+     *
+     * Summary: The payment status for what has been paid towards the order total
+     *
+     * @param float $paidAmount
+     * @param float $total
+     * @return int
+     */
+    public static function paymentStatusFor(float $paidAmount, float $total): int
+    {
+        if ($paidAmount >= $total) {
+            return self::PAYMENT_STATUS_PAID;
+        }
+
+        return $paidAmount > 0 ? self::PAYMENT_STATUS_PARTIAL : self::PAYMENT_STATUS_UNPAID;
+    }
 
     /**
      *
