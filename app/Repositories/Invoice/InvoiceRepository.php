@@ -24,8 +24,7 @@ class InvoiceRepository
     {
         try {
             $query = Invoice::with([
-                'order:id,customer_id,code,status,delivery_method,payment_method,
-                payment_status,recipient_name,total,paid_amount',
+                'order:id,customer_id,code,status,delivery_method,payment_method,payment_status,recipient_name,total,paid_amount',
                 'order.customer:id,code,name',
                 'createdBy:id,name',
             ])->orderBy('id', 'DESC');

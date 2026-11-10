@@ -23,7 +23,8 @@ class UpdateOrderRequest extends StoreOrderRequest
             $rules['status'],
             $rules['paid_amount'],
             $rules['advance_payment_method'],
-            $rules['advance_reference']
+            $rules['advance_reference'],
+            $rules['quotation_id']
         );
 
         return $rules;
