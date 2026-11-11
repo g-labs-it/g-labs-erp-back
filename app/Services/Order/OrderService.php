@@ -128,7 +128,7 @@ class OrderService
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
                 'invoice:id,order_id,code',
-                'quotation:id,order_id,code',
+                'quotation:id,order_id,code,status,valid_until',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ]);
