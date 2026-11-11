@@ -15,6 +15,7 @@ use App\Http\Controllers\V1\Product\ProductController;
 use App\Http\Controllers\V1\ProductVariant\ProductVariantController;
 use App\Http\Controllers\V1\StockMovement\StockMovementController;
 use App\Http\Controllers\V1\Order\OrderController;
+use App\Http\Controllers\V1\Order\OrderLabelController;
 use App\Http\Controllers\V1\City\CityController;
 use App\Http\Controllers\V1\OrderPayment\OrderPaymentController;
 use App\Http\Controllers\V1\Invoice\InvoiceController;
@@ -126,6 +127,7 @@ Route::prefix('v1')->group(function () {
     Route::prefix('orders')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [OrderController::class, 'index']);
         Route::get('delivery-options', [OrderController::class, 'deliveryOptions']);
+        Route::get('labels', [OrderLabelController::class, 'pdf']);
         Route::get('{orderId}', [OrderController::class, 'show']);
         Route::post('/', [OrderController::class, 'store']);
         Route::delete('{orderId}', [OrderController::class, 'destroy']);

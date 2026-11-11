@@ -396,4 +396,32 @@ class OrderRepository
             throw $exception;
         }
     }
+
+    /**
+     *
+     * Summary: Retrieve the given orders of a tenant with their items
+     *
+     * @param int $tenantId
+     * @param array $orderIds
+     * @return Collection
+     * @throws Exception
+     */
+    public function labels(int $tenantId, array $orderIds): Collection
+    {
+        try {
+            return Order::with('items:id,order_id,product_name,variant_name,quantity,position')
+                ->where('tenant_id', '=', $tenantId)
+                ->whereIn('id', $orderIds)
+                ->orderBy('id', 'DESC')
+                ->get();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching orders for labels-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
 }
