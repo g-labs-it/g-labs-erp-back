@@ -171,7 +171,8 @@ class QuotationRepository
         try {
             if (isset($quotationData['customer_id'])) $quotation->customer_id = $quotationData['customer_id'];
             if (isset($quotationData['status'])) $quotation->status = $quotationData['status'];
-            if (array_key_exists('valid_until', $quotationData)) $quotation->valid_until = $quotationData['valid_until'];
+            if (array_key_exists('valid_until', $quotationData)) $quotation->valid_until =
+                $quotationData['valid_until'];
             if (isset($quotationData['subtotal'])) $quotation->subtotal = $quotationData['subtotal'];
             if (isset($quotationData['discount_type'])) $quotation->discount_type = $quotationData['discount_type'];
             if (isset($quotationData['discount_value'])) $quotation->discount_value = $quotationData['discount_value'];

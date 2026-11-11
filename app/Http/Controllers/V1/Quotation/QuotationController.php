@@ -180,42 +180,6 @@ class QuotationController extends Controller implements HasMiddleware
 
     /**
      *
-     * Summary: Update the quotation status
-     *
-     * @param UpdateQuotationStatusRequest $request
-     * @param int $quotationId
-     * @return JsonResponse
-     * @throws Throwable
-     */
-    public function updateStatus(UpdateQuotationStatusRequest $request, int $quotationId): JsonResponse
-    {
-        try {
-            Log::info('Update request received for quotation status: ' . $quotationId, [
-                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
-            ]);
-
-            $quotation = $this->quotationService->updateStatus($quotationId, $request->validated());
-
-            return $this->successResponse(
-                data: $quotation,
-                message: 'Quotation status updated successfully.'
-            );
-
-        } catch (Exception $exception) {
-            ApiExceptionHelper::throw(
-                exception: $exception,
-                message: 'An error occurred while updating the quotation status-(controller): '
-            );
-
-            return $this->errorResponse(
-                exception: $exception,
-                message: 'Something went wrong.'
-            );
-        }
-    }
-
-    /**
-     *
      * Summary: Delete the quotation
      *
      * @param int $quotationId
@@ -269,6 +233,42 @@ class QuotationController extends Controller implements HasMiddleware
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while generating a quotation PDF-(controller): '
+            );
+
+            return $this->errorResponse(
+                exception: $exception,
+                message: 'Something went wrong.'
+            );
+        }
+    }
+
+    /**
+     *
+     * Summary: Update the quotation status
+     *
+     * @param UpdateQuotationStatusRequest $request
+     * @param int $quotationId
+     * @return JsonResponse
+     * @throws Throwable
+     */
+    public function updateStatus(UpdateQuotationStatusRequest $request, int $quotationId): JsonResponse
+    {
+        try {
+            Log::info('Update request received for quotation status: ' . $quotationId, [
+                'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
+            ]);
+
+            $quotation = $this->quotationService->updateStatus($quotationId, $request->validated());
+
+            return $this->successResponse(
+                data: $quotation,
+                message: 'Quotation status updated successfully.'
+            );
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while updating the quotation status-(controller): '
             );
 
             return $this->errorResponse(

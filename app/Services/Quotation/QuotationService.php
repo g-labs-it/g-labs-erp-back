@@ -53,7 +53,7 @@ class QuotationService
 
     /**
      *
-     * Summary: Retrieve all quotations of the current tenant with pagination
+     * Summary: Retrieve all quotations with pagination
      *
      * @param array|null $search
      * @param int|null $perPage
@@ -125,7 +125,7 @@ class QuotationService
 
     /**
      *
-     * Summary: Store a new quotation, as a draft
+     * Summary: Store a new quotation
      *
      * @param array $quotationData
      * @return Quotation
@@ -232,7 +232,7 @@ class QuotationService
 
     /**
      *
-     * Summary: Delete the quotation. A converted quotation stays as the record of its order.
+     * Summary: Delete the quotation
      *
      * @param int $quotationId
      * @return bool
