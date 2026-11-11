@@ -94,6 +94,7 @@ class StoreOrderRequest extends BaseRequest
                 Rule::in(array_keys(OrderPaymentConstant::METHODS)),
             ],
             'advance_reference' => ['nullable', 'string', 'max:100'],
+            'quotation_id' => ['nullable', 'integer'],
             'order_items' => ['required', 'array', 'min:1', 'max:100'],
             'order_items.*.product_variant_id' => [
                 'required',

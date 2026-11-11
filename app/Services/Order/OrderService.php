@@ -16,6 +16,7 @@ use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\TenantIntegration\TenantIntegrationRepository;
 use App\Services\Courier\FardarCourierService;
 use App\Services\Customer\CustomerService;
+use App\Services\Quotation\QuotationService;
 use App\Services\StockMovement\StockMovementService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -36,6 +37,7 @@ class OrderService
     protected TenantIntegrationRepository $tenantIntegrationRepository;
     protected FardarCourierService $fardarCourierService;
     protected OrderPaymentRepository $orderPaymentRepository;
+    protected QuotationService $quotationService;
 
     /**
      * @param OrderRepository $orderRepository
@@ -45,6 +47,7 @@ class OrderService
      * @param TenantIntegrationRepository $tenantIntegrationRepository
      * @param FardarCourierService $fardarCourierService
      * @param OrderPaymentRepository $orderPaymentRepository
+     * @param QuotationService $quotationService
      */
     public function __construct(
         OrderRepository             $orderRepository,
@@ -53,9 +56,11 @@ class OrderService
         CustomerService             $customerService,
         TenantIntegrationRepository $tenantIntegrationRepository,
         FardarCourierService        $fardarCourierService,
-        OrderPaymentRepository      $orderPaymentRepository
+        OrderPaymentRepository      $orderPaymentRepository,
+        QuotationService            $quotationService
     )
     {
+        $this->quotationService = $quotationService;
         $this->orderPaymentRepository = $orderPaymentRepository;
         $this->tenantIntegrationRepository = $tenantIntegrationRepository;
         $this->fardarCourierService = $fardarCourierService;
@@ -123,6 +128,7 @@ class OrderService
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
                 'invoice:id,order_id,code',
+                'quotation:id,order_id,code',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ]);
@@ -189,11 +195,20 @@ class OrderService
                 ]);
             }
 
+            $quotation = null;
+
+            if (!empty($orderData['quotation_id'])) {
+                $quotation = $this->quotationService->markConverted(
+                    quotationId: (int)$orderData['quotation_id'],
+                    order: $order
+                );
+            }
+
             $this->orderRepository->storeStatusHistory([
                 'order_id' => $order->id,
                 'from_status' => null,
                 'to_status' => $order->status,
-                'remarks' => 'Order created',
+                'remarks' => $quotation ? 'Order created from quotation ' . $quotation->code : 'Order created',
                 'created_by' => Auth::id() ?? null,
             ]);
 
@@ -342,6 +357,8 @@ class OrderService
                     'status' => 'This order has an invoice, so it can\'t be deleted.',
                 ]);
             }
+
+            $this->quotationService->releaseOrder($order);
 
             $deleted = $this->orderRepository->destroy($order);
 
