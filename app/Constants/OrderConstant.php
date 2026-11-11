@@ -96,6 +96,9 @@ class OrderConstant
     // with a day's expiry in case the table is changed some other way
     const int DELIVERY_OPTIONS_CACHE_SECONDS = 86400;
 
+    // The most orders whose courier labels print in one PDF (four labels to an A4 page)
+    const int LABELS_MAX_PER_PRINT = 200;
+
     // Statuses in which an order takes no more payments
     const array PAYMENT_CLOSED_STATUSES = [
         self::STATUS_CANCELLED,
