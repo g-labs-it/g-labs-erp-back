@@ -18,6 +18,7 @@ use App\Http\Controllers\V1\Order\OrderController;
 use App\Http\Controllers\V1\City\CityController;
 use App\Http\Controllers\V1\OrderPayment\OrderPaymentController;
 use App\Http\Controllers\V1\Invoice\InvoiceController;
+use App\Http\Controllers\V1\Quotation\QuotationController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -139,5 +140,15 @@ Route::prefix('v1')->group(function () {
     Route::prefix('invoices')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [InvoiceController::class, 'index']);
         Route::get('{invoiceId}/pdf', [InvoiceController::class, 'pdf']);
+    });
+
+    Route::prefix('quotations')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [QuotationController::class, 'index']);
+        Route::get('{quotationId}', [QuotationController::class, 'show']);
+        Route::get('{quotationId}/pdf', [QuotationController::class, 'pdf']);
+        Route::post('/', [QuotationController::class, 'store']);
+        Route::put('{quotationId}', [QuotationController::class, 'update']);
+        Route::put('{quotationId}/status', [QuotationController::class, 'updateStatus']);
+        Route::delete('{quotationId}', [QuotationController::class, 'destroy']);
     });
 });

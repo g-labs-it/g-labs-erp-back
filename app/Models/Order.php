@@ -230,6 +230,17 @@ class Order extends Model
 
     /**
      *
+     * Summary: Get the quotation this order was made from
+     *
+     * @return HasOne
+     */
+    public function quotation(): HasOne
+    {
+        return $this->hasOne(Quotation::class);
+    }
+
+    /**
+     *
      * Summary: Get the user who created this order
      *
      * @return BelongsTo
