@@ -1,0 +1,531 @@
+<?php
+
+namespace App\Services\Purchase;
+
+use App\Constants\OrderConstant;
+use App\Constants\PurchaseConstant;
+use App\Constants\StockMovementConstant;
+use App\Helpers\ApiExceptionHelper;
+use App\Helpers\TenantContextHelper;
+use App\Models\Purchase;
+use App\Repositories\ProductVariant\ProductVariantRepository;
+use App\Repositories\Purchase\PurchaseRepository;
+use App\Services\StockMovement\StockMovementService;
+use Exception;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+class PurchaseService
+{
+    protected PurchaseRepository $purchaseRepository;
+    protected ProductVariantRepository $productVariantRepository;
+    protected StockMovementService $stockMovementService;
+
+    /**
+     * @param PurchaseRepository $purchaseRepository
+     * @param ProductVariantRepository $productVariantRepository
+     * @param StockMovementService $stockMovementService
+     */
+    public function __construct(
+        PurchaseRepository       $purchaseRepository,
+        ProductVariantRepository $productVariantRepository,
+        StockMovementService     $stockMovementService
+    )
+    {
+        $this->purchaseRepository = $purchaseRepository;
+        $this->productVariantRepository = $productVariantRepository;
+        $this->stockMovementService = $stockMovementService;
+    }
+
+    /**
+     *
+     * Summary: Retrieve all purchases with pagination
+     *
+     * @param array|null $search
+     * @param int|null $perPage
+     * @return LengthAwarePaginator|Collection
+     * @throws Exception
+     */
+    public function index(array|null $search = null, int|null $perPage = null): LengthAwarePaginator|Collection
+    {
+        try {
+            $search = $search ?? [];
+            $search['tenant_id'] = TenantContextHelper::requireTenantId();
+
+            return $this->purchaseRepository->index($search, $perPage);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching purchases-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve a specific purchase by ID, with its supplier, items and payments
+     *
+     * @param int $purchaseId
+     * @return Purchase
+     * @throws Exception
+     */
+    public function show(int $purchaseId): Purchase
+    {
+        try {
+            $purchase = $this->purchaseRepository->show(
+                tenantId: TenantContextHelper::requireTenantId(),
+                purchaseId: $purchaseId
+            );
+
+            $purchase->load([
+                'supplier:id,code,name,contact_person,phone,phone_other,email,address,city,deleted_at',
+                'items.productVariant' => fn($query) => $query->select([
+                    'id',
+                    'product_id',
+                    'image',
+                    'stock_quantity',
+                    'is_active',
+                    'deleted_at',
+                ]),
+                'payments.createdBy:id,name',
+                'createdBy:id,name',
+                'updatedBy:id,name',
+            ]);
+
+            return $purchase;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching a purchase-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Store a new purchase as a draft, ordered, or received at once. A received purchase
+     * adds its items to stock
+     *
+     * @param array $purchaseData
+     * @return Purchase
+     * @throws Throwable
+     */
+    public function store(array $purchaseData): Purchase
+    {
+        try {
+            DB::beginTransaction();
+
+            $tenantId = TenantContextHelper::requireTenantId();
+
+            $purchaseItems = $this->buildItems(
+                tenantId: $tenantId,
+                purchaseItems: $purchaseData['purchase_items'],
+                existingItems: new Collection()
+            );
+
+            $status = (int)($purchaseData['status'] ?? PurchaseConstant::STATUS_DRAFT);
+
+            $purchaseData = array_merge($purchaseData, $this->calculateTotals(
+                purchaseData: $purchaseData,
+                purchaseItems: $purchaseItems
+            ));
+            $purchaseData['tenant_id'] = $tenantId;
+            $purchaseData['status'] = $status;
+            $purchaseData['payment_status'] = OrderConstant::paymentStatusFor(0, $purchaseData['total']);
+            $purchaseData['received_at'] = $status === PurchaseConstant::STATUS_RECEIVED ? now() : null;
+            $purchaseData['created_by'] = Auth::id() ?? null;
+
+            $purchase = $this->purchaseRepository->store($purchaseData);
+
+            $this->purchaseRepository->syncPurchaseItems($purchase, $purchaseItems);
+
+            if ($status === PurchaseConstant::STATUS_RECEIVED) {
+                $this->moveStock(
+                    purchase: $purchase,
+                    type: StockMovementConstant::TYPE_PURCHASE,
+                    errorKey: 'status'
+                );
+            }
+
+            DB::commit();
+
+            return $purchase;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while creating a purchase-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Update a draft or ordered purchase. Its total can't go under what is already paid
+     *
+     * @param int $purchaseId
+     * @param array $purchaseData
+     * @return Purchase
+     * @throws Throwable
+     */
+    public function update(int $purchaseId, array $purchaseData): Purchase
+    {
+        try {
+            DB::beginTransaction();
+
+            $purchase = $this->purchaseRepository->showForUpdate(
+                tenantId: TenantContextHelper::requireTenantId(),
+                purchaseId: $purchaseId
+            );
+
+            if (!in_array($purchase->status, PurchaseConstant::EDITABLE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'A ' . strtolower($purchase->status_label) . ' purchase can\'t be edited.',
+                ]);
+            }
+
+            $purchaseItems = $this->buildItems(
+                tenantId: $purchase->tenant_id,
+                purchaseItems: $purchaseData['purchase_items'],
+                existingItems: $this->purchaseRepository->itemsFor($purchase->id)->keyBy('id')
+            );
+
+            $purchaseData = array_merge($purchaseData, $this->calculateTotals(
+                purchaseData: $purchaseData,
+                purchaseItems: $purchaseItems
+            ));
+
+            $paidAmount = round((float)$purchase->paid_amount, 2);
+
+            if ($purchaseData['total'] < $paidAmount) {
+                throw ValidationException::withMessages([
+                    'purchase_items' => 'The total can\'t be less than the Rs. ' . number_format($paidAmount, 2)
+                        . ' already paid. Delete a payment first.',
+                ]);
+            }
+
+            $purchaseData['payment_status'] = OrderConstant::paymentStatusFor($paidAmount, $purchaseData['total']);
+            $purchaseData['updated_by'] = Auth::id() ?? null;
+
+            $purchase = $this->purchaseRepository->update($purchase, $purchaseData);
+
+            $this->purchaseRepository->syncPurchaseItems($purchase, $purchaseItems);
+
+            DB::commit();
+
+            return $purchase;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while updating the purchase-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Delete a draft or cancelled purchase that has no payments
+     *
+     * @param int $purchaseId
+     * @return bool
+     * @throws Throwable
+     */
+    public function destroy(int $purchaseId): bool
+    {
+        try {
+            DB::beginTransaction();
+
+            $purchase = $this->purchaseRepository->showForUpdate(
+                tenantId: TenantContextHelper::requireTenantId(),
+                purchaseId: $purchaseId
+            );
+
+            if (!in_array($purchase->status, PurchaseConstant::DELETABLE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'A ' . strtolower($purchase->status_label) . ' purchase can\'t be deleted. '
+                        . 'Cancel it first.',
+                ]);
+            }
+
+            $this->ensureNoPayments(
+                purchase: $purchase,
+                action: 'deleted'
+            );
+
+            $deleted = $this->purchaseRepository->destroy($purchase);
+
+            DB::commit();
+
+            return $deleted;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while deleting the purchase-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Move the purchase to another status (PurchaseConstant::TRANSITIONS). Receiving adds
+     * its items to stock; cancelling a received purchase takes them back out, which is refused if
+     * the stock has since been sold. A purchase with payments can't be cancelled
+     *
+     * @param int $purchaseId
+     * @param array $purchaseData
+     * @return Purchase
+     * @throws Throwable
+     */
+    public function updateStatus(int $purchaseId, array $purchaseData): Purchase
+    {
+        try {
+            DB::beginTransaction();
+
+            $purchase = $this->purchaseRepository->showForUpdate(
+                tenantId: TenantContextHelper::requireTenantId(),
+                purchaseId: $purchaseId
+            );
+
+            $fromStatus = $purchase->status;
+            $toStatus = (int)$purchaseData['status'];
+
+            if (!in_array($toStatus, PurchaseConstant::TRANSITIONS[$fromStatus] ?? [], true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'A ' . strtolower($purchase->status_label) . ' purchase can\'t be marked '
+                        . strtolower(PurchaseConstant::STATUSES[$toStatus]) . '.',
+                ]);
+            }
+
+            if ($toStatus === PurchaseConstant::STATUS_CANCELLED) {
+                $this->ensureNoPayments(
+                    purchase: $purchase,
+                    action: 'cancelled'
+                );
+            }
+
+            if ($toStatus === PurchaseConstant::STATUS_RECEIVED) {
+                $this->moveStock(
+                    purchase: $purchase,
+                    type: StockMovementConstant::TYPE_PURCHASE,
+                    errorKey: 'status'
+                );
+            }
+
+            if ($fromStatus === PurchaseConstant::STATUS_RECEIVED && $toStatus === PurchaseConstant::STATUS_CANCELLED) {
+                $this->moveStock(
+                    purchase: $purchase,
+                    type: StockMovementConstant::TYPE_PURCHASE_RETURN,
+                    errorKey: 'status'
+                );
+            }
+
+            $purchase = $this->purchaseRepository->update($purchase, [
+                'status' => $toStatus,
+                'received_at' => $toStatus === PurchaseConstant::STATUS_RECEIVED ? now() : $purchase->received_at,
+                'updated_by' => Auth::id() ?? null,
+            ]);
+
+            DB::commit();
+
+            return $purchase;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while updating the purchase status-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Refuse to delete or cancel a purchase that has payments; they must be deleted first
+     *
+     * @param Purchase $purchase
+     * @param string $action
+     * @return void
+     * @throws ValidationException
+     */
+    private function ensureNoPayments(Purchase $purchase, string $action): void
+    {
+        if ((float)$purchase->paid_amount > 0) {
+            throw ValidationException::withMessages([
+                'status' => 'This purchase has payments, so it can\'t be ' . $action . '. Delete its payments first.',
+            ]);
+        }
+    }
+
+    /**
+     *
+     * Summary: Add the purchase's items to stock (TYPE_PURCHASE) or take them back out
+     * (TYPE_PURCHASE_RETURN), with the purchase as the movement reference. Variants are locked in
+     * ID order. Runs inside the caller's transaction
+     *
+     * @param Purchase $purchase
+     * @param int $type
+     * @param string $errorKey
+     * @return void
+     * @throws Exception
+     */
+    private function moveStock(Purchase $purchase, int $type, string $errorKey): void
+    {
+        $purchaseItems = $this->purchaseRepository->itemsFor($purchase->id)->sortBy('product_variant_id');
+        $sign = $type === StockMovementConstant::TYPE_PURCHASE ? 1 : -1;
+        $remarks = ($type === StockMovementConstant::TYPE_PURCHASE ? 'Received with purchase ' : 'Purchase cancelled: ')
+            . $purchase->code;
+
+        foreach ($purchaseItems as $purchaseItem) {
+            try {
+                $this->stockMovementService->store([
+                    'product_variant_id' => $purchaseItem->product_variant_id,
+                    'type' => $type,
+                    'quantity' => $sign * (float)$purchaseItem->quantity,
+                    'reference_type' => Purchase::class,
+                    'reference_id' => $purchase->id,
+                    'remarks' => $remarks,
+                ]);
+
+            } catch (ValidationException $exception) {
+                throw ValidationException::withMessages([
+                    $errorKey => collect($exception->errors())->flatten()->first(),
+                ]);
+
+            } catch (ModelNotFoundException) {
+                throw ValidationException::withMessages([
+                    $errorKey => 'A product on this purchase (' . $purchaseItem->sku . ') no longer exists.',
+                ]);
+            }
+        }
+    }
+
+    /**
+     *
+     * Summary: Turn the requested items into rows to save, with the product snapshot and line total.
+     * A variant that is new to the purchase must not be deleted (an inactive one can still be
+     * bought); items already on it keep their snapshot
+     *
+     * @param int $tenantId
+     * @param array $purchaseItems
+     * @param Collection $existingItems
+     * @return array<int, array>
+     * @throws Exception
+     */
+    private function buildItems(int $tenantId, array $purchaseItems, Collection $existingItems): array
+    {
+        $purchaseItems = array_values($purchaseItems);
+
+        $productVariants = $this->productVariantRepository->findMany(
+            tenantId: $tenantId,
+            productVariantIds: array_column($purchaseItems, 'product_variant_id')
+        )->keyBy('id');
+
+        $rows = [];
+
+        foreach ($purchaseItems as $index => $purchaseItemData) {
+            $existingItem = null;
+
+            if (!empty($purchaseItemData['id'])) {
+                $existingItem = $existingItems->get((int)$purchaseItemData['id']);
+
+                if (!$existingItem) {
+                    throw ValidationException::withMessages([
+                        'purchase_items.' . $index . '.id' => 'This item does not belong to the purchase.',
+                    ]);
+                }
+            }
+
+            $productVariant = $productVariants->get((int)$purchaseItemData['product_variant_id']);
+            $keepsVariant = $existingItem && $existingItem->product_variant_id === $productVariant->id;
+
+            if (!$keepsVariant && ($productVariant->trashed() || !$productVariant->product)) {
+                throw ValidationException::withMessages([
+                    'purchase_items.' . $index . '.product_variant_id' => 'This product no longer exists.',
+                ]);
+            }
+
+            $unitCost = round((float)$purchaseItemData['unit_cost'], 2);
+            $quantity = round((float)$purchaseItemData['quantity'], 3);
+
+            $rows[] = [
+                'id' => $existingItem?->id,
+                'product_variant_id' => $productVariant->id,
+                'product_name' => $keepsVariant ? $existingItem->product_name : $productVariant->product->name,
+                'variant_name' => $keepsVariant ? $existingItem->variant_name : $productVariant->name,
+                'sku' => $keepsVariant ? $existingItem->sku : $productVariant->sku,
+                'unit_cost' => $unitCost,
+                'quantity' => $quantity,
+                'line_total' => round($unitCost * $quantity, 2),
+                'position' => $index,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     *
+     * Summary: Purchase totals, worked out on the server from the saved items:
+     * total = subtotal - discount + delivery fee
+     *
+     * @param array $purchaseData
+     * @param array $purchaseItems
+     * @return array<string, mixed>
+     * @throws ValidationException
+     */
+    private function calculateTotals(array $purchaseData, array $purchaseItems): array
+    {
+        $subtotal = round(array_sum(array_column($purchaseItems, 'line_total')), 2);
+        $discountType = (int)($purchaseData['discount_type'] ?? OrderConstant::DISCOUNT_TYPE_AMOUNT);
+        $discountValue = round((float)($purchaseData['discount_value'] ?? 0), 2);
+        $deliveryFee = round((float)($purchaseData['delivery_fee'] ?? 0), 2);
+
+        if ($discountType === OrderConstant::DISCOUNT_TYPE_PERCENTAGE) {
+            if ($discountValue > 100) {
+                throw ValidationException::withMessages([
+                    'discount_value' => 'The discount can\'t be more than 100%.',
+                ]);
+            }
+
+            $discount = round($subtotal * $discountValue / 100, 2);
+
+        } else {
+            if ($discountValue > $subtotal) {
+                throw ValidationException::withMessages([
+                    'discount_value' => 'The discount can\'t be more than the items total.',
+                ]);
+            }
+
+            $discount = $discountValue;
+        }
+
+        return [
+            'subtotal' => $subtotal,
+            'discount_type' => $discountType,
+            'discount_value' => $discountValue,
+            'discount' => $discount,
+            'delivery_fee' => $deliveryFee,
+            'total' => round($subtotal - $discount + $deliveryFee, 2),
+        ];
+    }
+}
