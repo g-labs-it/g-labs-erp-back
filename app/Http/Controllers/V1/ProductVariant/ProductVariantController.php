@@ -43,7 +43,7 @@ class ProductVariantController extends Controller implements HasMiddleware
     public function index(Request $request): JsonResponse
     {
         try {
-            $search = $request->only(['search', 'product_id', 'type', 'is_active']);
+            $search = $request->only(['search', 'product_id', 'is_purchasable', 'is_manufacturable', 'is_active']);
             $perPage = $request->input('per_page') ?? null;
 
             $productVariants = $this->productVariantService->index($search, $perPage);

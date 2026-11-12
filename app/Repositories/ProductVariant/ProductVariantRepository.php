@@ -23,7 +23,7 @@ class ProductVariantRepository
     {
         try {
             $query = ProductVariant::with([
-                'product:id,code,name,type,unit',
+                'product:id,code,name,is_purchasable,is_manufacturable,unit',
             ])->whereHas('product')->orderBy('product_id', 'DESC')->orderBy('position');
 
             if ($search) {
@@ -45,8 +45,12 @@ class ProductVariantRepository
                             $query->where('is_active', '=', $filterValue);
                             break;
 
-                        case 'type':
-                            $query->whereHas('product', fn($q) => $q->whereIn('type', (array)$filterValue));
+                        case 'is_purchasable':
+                            $query->whereHas('product', fn($q) => $q->where('is_purchasable', '=', $filterValue));
+                            break;
+
+                        case 'is_manufacturable':
+                            $query->whereHas('product', fn($q) => $q->where('is_manufacturable', '=', $filterValue));
                             break;
 
                         case 'search':
@@ -319,7 +323,7 @@ class ProductVariantRepository
         try {
             return ProductVariant::withTrashed()
                 ->with([
-                    'product:id,name,is_active,deleted_at',
+                    'product:id,name,is_purchasable,is_active,deleted_at',
                 ])
                 ->where('tenant_id', '=', $tenantId)
                 ->whereIn('id', $productVariantIds)

@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Constants\SupplierConstant;
+use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -15,6 +17,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'tenant_id',
     'code',
     'name',
+    'type',
     'contact_person',
     'phone',
     'phone_other',
@@ -26,6 +29,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'created_by',
     'updated_by',
 ])]
+#[Appends(['type_label'])]
 class Supplier extends Model
 {
     use SoftDeletes, LogsActivity;
@@ -39,6 +43,7 @@ class Supplier extends Model
     {
         return [
             'tenant_id' => 'integer',
+            'type' => 'integer',
             'is_active' => 'integer',
         ];
     }
@@ -83,6 +88,17 @@ class Supplier extends Model
             ->logOnlyDirty()
             ->dontLogEmptyChanges()
             ->useLogName('supplier');
+    }
+
+    /**
+     *
+     * Summary: Human-readable supplier type
+     *
+     * @return Attribute
+     */
+    protected function typeLabel(): Attribute
+    {
+        return Attribute::get(fn() => SupplierConstant::TYPES[$this->type ?? ''] ?? null);
     }
 
     /**

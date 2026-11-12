@@ -51,7 +51,7 @@ class SupplierController extends Controller implements HasMiddleware
     public function index(Request $request): JsonResponse
     {
         try {
-            $search = $request->only(['search', 'is_active']);
+            $search = $request->only(['search', 'type', 'is_active']);
             $perPage = $request->input('per_page') ?? null;
 
             $suppliers = $this->supplierService->index($search, $perPage);

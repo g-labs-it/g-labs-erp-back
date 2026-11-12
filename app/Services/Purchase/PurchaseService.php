@@ -4,12 +4,16 @@ namespace App\Services\Purchase;
 
 use App\Constants\OrderConstant;
 use App\Constants\PurchaseConstant;
+use App\Constants\RawMaterialMovementConstant;
 use App\Constants\StockMovementConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\Purchase;
+use App\Models\PurchaseItem;
 use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\Purchase\PurchaseRepository;
+use App\Repositories\RawMaterial\RawMaterialRepository;
+use App\Services\RawMaterialMovement\RawMaterialMovementService;
 use App\Services\StockMovement\StockMovementService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -25,21 +29,29 @@ class PurchaseService
     protected PurchaseRepository $purchaseRepository;
     protected ProductVariantRepository $productVariantRepository;
     protected StockMovementService $stockMovementService;
+    protected RawMaterialRepository $rawMaterialRepository;
+    protected RawMaterialMovementService $rawMaterialMovementService;
 
     /**
      * @param PurchaseRepository $purchaseRepository
      * @param ProductVariantRepository $productVariantRepository
      * @param StockMovementService $stockMovementService
+     * @param RawMaterialRepository $rawMaterialRepository
+     * @param RawMaterialMovementService $rawMaterialMovementService
      */
     public function __construct(
-        PurchaseRepository       $purchaseRepository,
-        ProductVariantRepository $productVariantRepository,
-        StockMovementService     $stockMovementService
+        PurchaseRepository         $purchaseRepository,
+        ProductVariantRepository   $productVariantRepository,
+        StockMovementService       $stockMovementService,
+        RawMaterialRepository      $rawMaterialRepository,
+        RawMaterialMovementService $rawMaterialMovementService
     )
     {
         $this->purchaseRepository = $purchaseRepository;
         $this->productVariantRepository = $productVariantRepository;
         $this->stockMovementService = $stockMovementService;
+        $this->rawMaterialRepository = $rawMaterialRepository;
+        $this->rawMaterialMovementService = $rawMaterialMovementService;
     }
 
     /**
@@ -95,6 +107,7 @@ class PurchaseService
                     'is_active',
                     'deleted_at',
                 ]),
+                'items.rawMaterial:id,code,name,unit,stock_quantity,is_active,deleted_at',
                 'payments.createdBy:id,name',
                 'createdBy:id,name',
                 'updatedBy:id,name',
@@ -379,8 +392,9 @@ class PurchaseService
     /**
      *
      * Summary: Add the purchase's items to stock (TYPE_PURCHASE) or take them back out
-     * (TYPE_PURCHASE_RETURN), with the purchase as the movement reference. Variants are locked in
-     * ID order. Runs inside the caller's transaction
+     * (TYPE_PURCHASE_RETURN), with the purchase as the movement reference. Product lines move
+     * product stock and raw material lines move raw material stock; rows are locked in ID order
+     * Runs inside the caller's transaction
      *
      * @param Purchase $purchase
      * @param int $type
@@ -390,40 +404,81 @@ class PurchaseService
      */
     private function moveStock(Purchase $purchase, int $type, string $errorKey): void
     {
-        $purchaseItems = $this->purchaseRepository->itemsFor($purchase->id)->sortBy('product_variant_id');
-        $sign = $type === StockMovementConstant::TYPE_PURCHASE ? 1 : -1;
-        $remarks = ($type === StockMovementConstant::TYPE_PURCHASE ? 'Received with purchase ' : 'Purchase cancelled: ')
-            . $purchase->code;
+        $purchaseItems = $this->purchaseRepository->itemsFor($purchase->id);
+        $isReceiving = $type === StockMovementConstant::TYPE_PURCHASE;
+        $sign = $isReceiving ? 1 : -1;
+        $remarks = ($isReceiving ? 'Received with purchase ' : 'Purchase cancelled: ') . $purchase->code;
 
-        foreach ($purchaseItems as $purchaseItem) {
-            try {
-                $this->stockMovementService->store([
+        $productItems = $purchaseItems->whereNotNull('product_variant_id')->sortBy('product_variant_id');
+        $rawMaterialItems = $purchaseItems->whereNotNull('raw_material_id')->sortBy('raw_material_id');
+
+        foreach ($productItems as $purchaseItem) {
+            $this->moveItemStock(
+                purchaseItem: $purchaseItem,
+                errorKey: $errorKey,
+                store: fn() => $this->stockMovementService->store([
                     'product_variant_id' => $purchaseItem->product_variant_id,
                     'type' => $type,
                     'quantity' => $sign * (float)$purchaseItem->quantity,
                     'reference_type' => Purchase::class,
                     'reference_id' => $purchase->id,
                     'remarks' => $remarks,
-                ]);
+                ])
+            );
+        }
 
-            } catch (ValidationException $exception) {
-                throw ValidationException::withMessages([
-                    $errorKey => collect($exception->errors())->flatten()->first(),
-                ]);
-
-            } catch (ModelNotFoundException) {
-                throw ValidationException::withMessages([
-                    $errorKey => 'A product on this purchase (' . $purchaseItem->sku . ') no longer exists.',
-                ]);
-            }
+        foreach ($rawMaterialItems as $purchaseItem) {
+            $this->moveItemStock(
+                purchaseItem: $purchaseItem,
+                errorKey: $errorKey,
+                store: fn() => $this->rawMaterialMovementService->store([
+                    'raw_material_id' => $purchaseItem->raw_material_id,
+                    'type' => $isReceiving
+                        ? RawMaterialMovementConstant::TYPE_PURCHASE
+                        : RawMaterialMovementConstant::TYPE_PURCHASE_RETURN,
+                    'quantity' => $sign * (float)$purchaseItem->quantity,
+                    'reference_type' => Purchase::class,
+                    'reference_id' => $purchase->id,
+                    'remarks' => $remarks,
+                ])
+            );
         }
     }
 
     /**
      *
-     * Summary: Turn the requested items into rows to save, with the product snapshot and line total.
-     * A variant that is new to the purchase must not be deleted (an inactive one can still be
-     * bought); items already on it keep their snapshot
+     * Summary: Record one line's stock movement, reporting a stock or missing-item problem on the
+     * given field
+     *
+     * @param PurchaseItem $purchaseItem
+     * @param string $errorKey
+     * @param callable $store
+     * @return void
+     * @throws ValidationException
+     */
+    private function moveItemStock(PurchaseItem $purchaseItem, string $errorKey, callable $store): void
+    {
+        try {
+            $store();
+
+        } catch (ValidationException $exception) {
+            throw ValidationException::withMessages([
+                $errorKey => collect($exception->errors())->flatten()->first(),
+            ]);
+
+        } catch (ModelNotFoundException) {
+            throw ValidationException::withMessages([
+                $errorKey => 'An item on this purchase (' . $purchaseItem->sku . ') no longer exists.',
+            ]);
+        }
+    }
+
+    /**
+     *
+     * Summary: Turn the requested items into rows to save, with a snapshot of what was bought and
+     * the line total. Each line is a product variant or a raw material, each at most once. A new
+     * product line must be a purchasable product, and a new line's item must not be deleted (an
+     * inactive one can still be bought); lines already on the purchase keep their snapshot
      *
      * @param int $tenantId
      * @param array $purchaseItems
@@ -437,12 +492,41 @@ class PurchaseService
 
         $productVariants = $this->productVariantRepository->findMany(
             tenantId: $tenantId,
-            productVariantIds: array_column($purchaseItems, 'product_variant_id')
+            productVariantIds: array_filter(array_column($purchaseItems, 'product_variant_id'))
+        )->keyBy('id');
+
+        $rawMaterials = $this->rawMaterialRepository->findMany(
+            tenantId: $tenantId,
+            rawMaterialIds: array_filter(array_column($purchaseItems, 'raw_material_id'))
         )->keyBy('id');
 
         $rows = [];
+        $seen = [];
 
         foreach ($purchaseItems as $index => $purchaseItemData) {
+            $field = 'purchase_items.' . $index . '.product_variant_id';
+            $productVariantId = !empty($purchaseItemData['product_variant_id'])
+                ? (int)$purchaseItemData['product_variant_id']
+                : null;
+            $rawMaterialId = !empty($purchaseItemData['raw_material_id'])
+                ? (int)$purchaseItemData['raw_material_id']
+                : null;
+
+            if ($productVariantId && $rawMaterialId) {
+                throw ValidationException::withMessages([
+                    $field => 'A line is either a product or a raw material, not both.',
+                ]);
+            }
+
+            $itemKey = $productVariantId ? 'product:' . $productVariantId : 'raw:' . $rawMaterialId;
+
+            if (isset($seen[$itemKey])) {
+                throw ValidationException::withMessages([
+                    $field => 'This item is already on the purchase.',
+                ]);
+            }
+
+            $seen[$itemKey] = true;
             $existingItem = null;
 
             if (!empty($purchaseItemData['id'])) {
@@ -455,13 +539,43 @@ class PurchaseService
                 }
             }
 
-            $productVariant = $productVariants->get((int)$purchaseItemData['product_variant_id']);
-            $keepsVariant = $existingItem && $existingItem->product_variant_id === $productVariant->id;
+            if ($productVariantId) {
+                $productVariant = $productVariants->get($productVariantId);
+                $keepsItem = $existingItem && $existingItem->product_variant_id === $productVariant->id;
 
-            if (!$keepsVariant && ($productVariant->trashed() || !$productVariant->product)) {
-                throw ValidationException::withMessages([
-                    'purchase_items.' . $index . '.product_variant_id' => 'This product no longer exists.',
-                ]);
+                if (!$keepsItem && ($productVariant->trashed() || !$productVariant->product)) {
+                    throw ValidationException::withMessages([
+                        $field => 'This product no longer exists.',
+                    ]);
+                }
+
+                if (!$keepsItem && !$productVariant->product->is_purchasable) {
+                    throw ValidationException::withMessages([
+                        $field => $productVariant->product->name . ' is not marked as purchasable.',
+                    ]);
+                }
+
+                $snapshot = [
+                    'product_name' => $productVariant->product->name,
+                    'variant_name' => $productVariant->name,
+                    'sku' => $productVariant->sku,
+                ];
+
+            } else {
+                $rawMaterial = $rawMaterials->get($rawMaterialId);
+                $keepsItem = $existingItem && $existingItem->raw_material_id === $rawMaterial->id;
+
+                if (!$keepsItem && $rawMaterial->trashed()) {
+                    throw ValidationException::withMessages([
+                        $field => 'This raw material no longer exists.',
+                    ]);
+                }
+
+                $snapshot = [
+                    'product_name' => $rawMaterial->name,
+                    'variant_name' => null,
+                    'sku' => $rawMaterial->code,
+                ];
             }
 
             $unitCost = round((float)$purchaseItemData['unit_cost'], 2);
@@ -469,10 +583,11 @@ class PurchaseService
 
             $rows[] = [
                 'id' => $existingItem?->id,
-                'product_variant_id' => $productVariant->id,
-                'product_name' => $keepsVariant ? $existingItem->product_name : $productVariant->product->name,
-                'variant_name' => $keepsVariant ? $existingItem->variant_name : $productVariant->name,
-                'sku' => $keepsVariant ? $existingItem->sku : $productVariant->sku,
+                'product_variant_id' => $productVariantId,
+                'raw_material_id' => $rawMaterialId,
+                'product_name' => $keepsItem ? $existingItem->product_name : $snapshot['product_name'],
+                'variant_name' => $keepsItem ? $existingItem->variant_name : $snapshot['variant_name'],
+                'sku' => $keepsItem ? $existingItem->sku : $snapshot['sku'],
                 'unit_cost' => $unitCost,
                 'quantity' => $quantity,
                 'line_total' => round($unitCost * $quantity, 2),

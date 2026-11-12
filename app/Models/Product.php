@@ -16,7 +16,8 @@ use Spatie\Activitylog\Support\LogOptions;
     'product_category_id',
     'code',
     'name',
-    'type',
+    'is_purchasable',
+    'is_manufacturable',
     'unit',
     'description',
     'remarks',
@@ -39,7 +40,8 @@ class Product extends Model
         return [
             'tenant_id' => 'integer',
             'product_category_id' => 'integer',
-            'type' => 'integer',
+            'is_purchasable' => 'integer',
+            'is_manufacturable' => 'integer',
             'is_active' => 'integer',
         ];
     }

@@ -4,9 +4,11 @@ namespace App\Http\Requests\Purchase;
 
 use App\Constants\OrderConstant;
 use App\Constants\PurchaseConstant;
+use App\Constants\SupplierConstant;
 use App\Http\Requests\BaseRequest;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Exists;
 
 class StorePurchaseRequest extends BaseRequest
 {
@@ -25,8 +27,7 @@ class StorePurchaseRequest extends BaseRequest
 
     /**
      *
-     * Summary: Validation rules for creating a purchase. A new purchase is saved as a draft,
-     * ordered, or received at once (which adds its items to stock)
+     * Summary: Validation rules for creating a purchase
      *
      * @return array<string, ValidationRule|array|string>
      */
@@ -36,9 +37,7 @@ class StorePurchaseRequest extends BaseRequest
             'supplier_id' => [
                 'required',
                 'integer',
-                Rule::exists('suppliers', 'id')
-                    ->where('tenant_id', $this->user()->effectiveTenantId())
-                    ->whereNull('deleted_at'),
+                $this->supplierRule(),
             ],
             'status' => [
                 'nullable',
@@ -57,10 +56,18 @@ class StorePurchaseRequest extends BaseRequest
             'remarks' => ['nullable', 'string', 'max:1000'],
             'purchase_items' => ['required', 'array', 'min:1', 'max:100'],
             'purchase_items.*.product_variant_id' => [
-                'required',
+                'nullable',
                 'integer',
-                'distinct',
+                'required_without:purchase_items.*.raw_material_id',
                 Rule::exists('product_variants', 'id')->where(
+                    'tenant_id',
+                    $this->user()->effectiveTenantId()
+                ),
+            ],
+            'purchase_items.*.raw_material_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('raw_materials', 'id')->where(
                     'tenant_id',
                     $this->user()->effectiveTenantId()
                 ),
@@ -68,6 +75,21 @@ class StorePurchaseRequest extends BaseRequest
             'purchase_items.*.unit_cost' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'purchase_items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:9999999'],
         ];
+    }
+
+    /**
+     *
+     * Summary: Purchases are made from the tenant's raw material suppliers; manufacturing suppliers
+     * are for outsourced production
+     *
+     * @return Exists
+     */
+    protected function supplierRule(): Exists
+    {
+        return Rule::exists('suppliers', 'id')
+            ->where('tenant_id', $this->user()->effectiveTenantId())
+            ->where('type', SupplierConstant::TYPE_RAW_MATERIAL)
+            ->whereNull('deleted_at');
     }
 
     /**
@@ -80,9 +102,9 @@ class StorePurchaseRequest extends BaseRequest
     {
         return [
             'supplier_id.required' => 'Select a supplier.',
-            'supplier_id.exists' => 'Select a supplier.',
+            'supplier_id.exists' => 'Select a raw material supplier.',
             'purchase_items.required' => 'Add at least one item.',
-            'purchase_items.*.product_variant_id.distinct' => 'This item is already on the purchase.',
+            'purchase_items.*.product_variant_id.required_without' => 'Choose a product or a raw material.',
             'purchase_items.*.quantity.gt' => 'The quantity must be more than zero.',
         ];
     }

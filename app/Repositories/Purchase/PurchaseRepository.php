@@ -293,7 +293,8 @@ class PurchaseRepository
                     ? new PurchaseItem(['purchase_id' => $purchase->id])
                     : PurchaseItem::where('purchase_id', '=', $purchase->id)->findOrFail($purchaseItemData['id']);
 
-                $purchaseItem->product_variant_id = $purchaseItemData['product_variant_id'];
+                $purchaseItem->product_variant_id = $purchaseItemData['product_variant_id'] ?? null;
+                $purchaseItem->raw_material_id = $purchaseItemData['raw_material_id'] ?? null;
                 $purchaseItem->product_name = $purchaseItemData['product_name'];
                 $purchaseItem->variant_name = $purchaseItemData['variant_name'] ?? null;
                 $purchaseItem->sku = $purchaseItemData['sku'];

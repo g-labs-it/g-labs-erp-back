@@ -35,6 +35,7 @@ class StoreSupplierRequest extends BaseRequest
     {
         return [
             'name' => ['required', 'string', 'max:255'],
+            'type' => ['required', 'integer', Rule::in(array_keys(SupplierConstant::TYPES))],
             'contact_person' => ['nullable', 'string', 'max:255'],
             'phone' => ['nullable', 'regex:/^0\d{9}$/'],
             'phone_other' => ['nullable', 'regex:/^0\d{9}$/', 'different:phone'],

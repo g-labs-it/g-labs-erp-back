@@ -23,6 +23,8 @@ use App\Http\Controllers\V1\Quotation\QuotationController;
 use App\Http\Controllers\V1\Supplier\SupplierController;
 use App\Http\Controllers\V1\Purchase\PurchaseController;
 use App\Http\Controllers\V1\PurchasePayment\PurchasePaymentController;
+use App\Http\Controllers\V1\RawMaterial\RawMaterialController;
+use App\Http\Controllers\V1\RawMaterialMovement\RawMaterialMovementController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -174,5 +176,18 @@ Route::prefix('v1')->group(function () {
         Route::delete('{purchaseId}', [PurchaseController::class, 'destroy']);
         Route::post('{purchaseId}/payments', [PurchasePaymentController::class, 'store']);
         Route::delete('{purchaseId}/payments/{purchasePaymentId}', [PurchasePaymentController::class, 'destroy']);
+    });
+
+    Route::prefix('raw-materials')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [RawMaterialController::class, 'index']);
+        Route::get('{rawMaterialId}', [RawMaterialController::class, 'show']);
+        Route::post('/', [RawMaterialController::class, 'store']);
+        Route::put('{rawMaterialId}', [RawMaterialController::class, 'update']);
+        Route::delete('{rawMaterialId}', [RawMaterialController::class, 'destroy']);
+    });
+
+    Route::prefix('raw-material-movements')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [RawMaterialMovementController::class, 'index']);
+        Route::post('/', [RawMaterialMovementController::class, 'store']);
     });
 });

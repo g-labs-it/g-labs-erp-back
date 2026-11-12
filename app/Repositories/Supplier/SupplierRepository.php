@@ -49,6 +49,10 @@ class SupplierRepository
                             $query->where('is_active', '=', $filterValue);
                             break;
 
+                        case 'type':
+                            $query->where('type', '=', $filterValue);
+                            break;
+
                         case 'search':
                             $phone = PhoneNumberHelper::normalize($filterValue);
 
@@ -125,6 +129,7 @@ class SupplierRepository
             $supplier = new Supplier();
             $supplier->tenant_id = $supplierData['tenant_id'];
             $supplier->name = $supplierData['name'];
+            $supplier->type = $supplierData['type'];
             $supplier->contact_person = $supplierData['contact_person'] ?? null;
             $supplier->phone = $supplierData['phone'] ?? null;
             $supplier->phone_other = $supplierData['phone_other'] ?? null;
@@ -161,6 +166,7 @@ class SupplierRepository
     {
         try {
             if (isset($supplierData['name'])) $supplier->name = $supplierData['name'];
+            if (isset($supplierData['type'])) $supplier->type = $supplierData['type'];
             if (array_key_exists('contact_person', $supplierData)) $supplier->contact_person =
                 $supplierData['contact_person'];
             if (array_key_exists('phone', $supplierData)) $supplier->phone = $supplierData['phone'];
