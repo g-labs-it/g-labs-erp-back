@@ -16,7 +16,7 @@ class UpdateRawMaterialRequest extends StoreRawMaterialRequest
     {
         $rules = parent::rules();
 
-        unset($rules['opening_stock']);
+        unset($rules['opening_stock'], $rules['opening_cost']);
 
         return $rules;
     }

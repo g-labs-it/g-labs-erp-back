@@ -260,17 +260,23 @@ class ProductVariantRepository
 
     /**
      *
-     * Summary: Set the stock balance of a (locked) product variant
+     * Summary: Set the stock balance and average cost of a (locked) product variant
      *
      * @param ProductVariant $productVariant
      * @param float $stockQuantity
+     * @param float $averageCost
      * @return ProductVariant
      * @throws Exception
      */
-    public function updateStock(ProductVariant $productVariant, float $stockQuantity): ProductVariant
+    public function updateStock(
+        ProductVariant $productVariant,
+        float          $stockQuantity,
+        float          $averageCost
+    ): ProductVariant
     {
         try {
             $productVariant->stock_quantity = $stockQuantity;
+            $productVariant->average_cost = $averageCost;
             $productVariant->save();
 
             return $productVariant;

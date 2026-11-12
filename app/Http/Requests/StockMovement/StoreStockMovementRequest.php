@@ -25,6 +25,9 @@ class StoreStockMovementRequest extends BaseRequest
             'quantity' => $isStockIn
                 ? ['required', 'numeric', 'gt:0', 'max:9999999']
                 : ['required', 'numeric', 'not_in:0', 'min:-9999999', 'max:9999999'],
+            'unit_cost' => $isStockIn
+                ? ['nullable', 'numeric', 'min:0', 'max:9999999999']
+                : ['exclude'],
             'remarks' => ['nullable', 'string', 'max:1000'],
         ];
     }

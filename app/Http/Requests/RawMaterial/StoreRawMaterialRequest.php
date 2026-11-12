@@ -32,6 +32,7 @@ class StoreRawMaterialRequest extends BaseRequest
             'unit' => ['required', 'string', Rule::in(ProductConstant::UNITS)],
             'reorder_level' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'opening_stock' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'opening_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['required', 'boolean', Rule::in([RawMaterialConstant::ACTIVE, RawMaterialConstant::INACTIVE])],
         ];

@@ -46,6 +46,7 @@ class StoreProductRequest extends BaseRequest
             'product_variants.*.wholesale_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'product_variants.*.compare_at_price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'product_variants.*.opening_stock' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
+            'product_variants.*.opening_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'product_variants.*.is_active' => ['required', 'boolean'],
             'product_variants.*.image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'product_variants.*.remove_image' => ['nullable', 'boolean'],

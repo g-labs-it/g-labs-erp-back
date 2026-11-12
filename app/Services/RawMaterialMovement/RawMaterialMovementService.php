@@ -4,6 +4,7 @@ namespace App\Services\RawMaterialMovement;
 
 use App\Constants\RawMaterialMovementConstant;
 use App\Helpers\ApiExceptionHelper;
+use App\Helpers\AverageCostHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\RawMaterialMovement;
 use App\Repositories\RawMaterial\RawMaterialRepository;
@@ -102,14 +103,26 @@ class RawMaterialMovementService
                 ]);
             }
 
+            $currentAverage = (float)$rawMaterial->average_cost;
+            $unitCost = isset($rawMaterialMovementData['unit_cost']) && $rawMaterialMovementData['unit_cost'] !== ''
+                ? round((float)$rawMaterialMovementData['unit_cost'], 4)
+                : null;
+
             $this->rawMaterialRepository->updateStock(
                 rawMaterial: $rawMaterial,
-                stockQuantity: $balanceAfter
+                stockQuantity: $balanceAfter,
+                averageCost: AverageCostHelper::after(
+                    currentStock: $currentStock,
+                    currentAverage: $currentAverage,
+                    quantity: $quantity,
+                    unitCost: $unitCost
+                )
             );
 
             $rawMaterialMovementData['tenant_id'] = $rawMaterial->tenant_id;
             $rawMaterialMovementData['quantity'] = $quantity;
             $rawMaterialMovementData['balance_after'] = $balanceAfter;
+            $rawMaterialMovementData['unit_cost'] = $unitCost ?? $currentAverage;
             $rawMaterialMovementData['created_by'] = Auth::id() ?? null;
 
             $rawMaterialMovement = $this->rawMaterialMovementRepository->store($rawMaterialMovementData);

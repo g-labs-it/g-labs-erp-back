@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'unit_cost',
     'quantity',
     'line_total',
+    'landed_cost',
     'position',
 ])]
 class PurchaseItem extends Model
@@ -34,6 +35,7 @@ class PurchaseItem extends Model
             'unit_cost' => 'decimal:2',
             'quantity' => 'decimal:3',
             'line_total' => 'decimal:2',
+            'landed_cost' => 'decimal:4',
             'position' => 'integer',
         ];
     }

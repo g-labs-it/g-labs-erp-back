@@ -112,6 +112,7 @@ class RawMaterialService
                     'raw_material_id' => $rawMaterial->id,
                     'type' => RawMaterialMovementConstant::TYPE_OPENING,
                     'quantity' => $rawMaterialData['opening_stock'],
+                    'unit_cost' => $rawMaterialData['opening_cost'] ?? null,
                     'remarks' => 'Opening stock',
                 ]);
 
