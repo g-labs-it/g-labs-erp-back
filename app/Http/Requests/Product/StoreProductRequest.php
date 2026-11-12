@@ -13,7 +13,7 @@ class StoreProductRequest extends BaseRequest
 {
     /**
      *
-     * Summary: Validation rules for creating a product with its options and variants
+     * Summary: Validation rules for creating a product
      *
      * @return array<string, ValidationRule|array|string>
      */
@@ -28,7 +28,8 @@ class StoreProductRequest extends BaseRequest
                     ->where('tenant_id', $this->user()->effectiveTenantId())
                     ->whereNull('deleted_at'),
             ],
-            'type' => ['required', 'integer', Rule::in(array_keys(ProductConstant::TYPES))],
+            'is_purchasable' => ['required', 'boolean'],
+            'is_manufacturable' => ['required', 'boolean'],
             'unit' => ['required', 'string', Rule::in(ProductConstant::UNITS)],
             'description' => ['nullable', 'string', 'max:5000'],
             'remarks' => ['nullable', 'string', 'max:1000'],
@@ -62,6 +63,15 @@ class StoreProductRequest extends BaseRequest
         return [
             function (Validator $validator) {
                 if ($validator->errors()->isNotEmpty()) {
+                    return;
+                }
+
+                if (!$this->boolean('is_purchasable') && !$this->boolean('is_manufacturable')) {
+                    $validator->errors()->add(
+                        'is_purchasable',
+                        'A product must be purchasable, manufacturable or both.'
+                    );
+
                     return;
                 }
 
