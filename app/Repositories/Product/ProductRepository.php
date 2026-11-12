@@ -39,8 +39,12 @@ class ProductRepository
                             $query->where('tenant_id', '=', $filterValue);
                             break;
 
-                        case 'type':
-                            $query->where('type', '=', $filterValue);
+                        case 'is_purchasable':
+                            $query->where('is_purchasable', '=', $filterValue);
+                            break;
+
+                        case 'is_manufacturable':
+                            $query->where('is_manufacturable', '=', $filterValue);
                             break;
 
                         case 'product_category_id':
@@ -119,7 +123,8 @@ class ProductRepository
             $product->tenant_id = $productData['tenant_id'];
             $product->product_category_id = $productData['product_category_id'] ?? null;
             $product->name = $productData['name'];
-            $product->type = $productData['type'];
+            $product->is_purchasable = $productData['is_purchasable'];
+            $product->is_manufacturable = $productData['is_manufacturable'];
             $product->unit = $productData['unit'];
             $product->description = $productData['description'] ?? null;
             $product->remarks = $productData['remarks'] ?? null;
@@ -154,7 +159,9 @@ class ProductRepository
             if (array_key_exists('product_category_id', $productData))
                 $product->product_category_id = $productData['product_category_id'];
             if (isset($productData['name'])) $product->name = $productData['name'];
-            if (isset($productData['type'])) $product->type = $productData['type'];
+            if (isset($productData['is_purchasable'])) $product->is_purchasable = $productData['is_purchasable'];
+            if (isset($productData['is_manufacturable'])) $product->is_manufacturable =
+                $productData['is_manufacturable'];
             if (isset($productData['unit'])) $product->unit = $productData['unit'];
             if (array_key_exists('description', $productData)) $product->description = $productData['description'];
             if (array_key_exists('remarks', $productData)) $product->remarks = $productData['remarks'];
@@ -176,8 +183,33 @@ class ProductRepository
 
     /**
      *
+     * Summary: Delete the product
+     *
+     * @param Product $product
+     * @return bool
+     * @throws Exception
+     */
+    public function destroy(Product $product): bool
+    {
+        try {
+            $product->variants()->delete();
+
+            return (bool)$product->delete();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while deleting the product-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
      * Summary: Replace the options of a product (e.g. Colour, Size) and their values.
-     * Returns the new value ids per option position, keyed by lower-cased value.
+     * Returns the new value ids per option position, keyed by lower-cased value
      *
      * @param Product $product
      * @param array $options
@@ -243,31 +275,6 @@ class ProductRepository
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while fetching product SKUs-(repository): '
-            );
-
-            throw $exception;
-        }
-    }
-
-    /**
-     *
-     * Summary: Delete the product
-     *
-     * @param Product $product
-     * @return bool
-     * @throws Exception
-     */
-    public function destroy(Product $product): bool
-    {
-        try {
-            $product->variants()->delete();
-
-            return (bool)$product->delete();
-
-        } catch (Exception $exception) {
-            ApiExceptionHelper::throw(
-                exception: $exception,
-                message: 'An error occurred while deleting the product-(repository): '
             );
 
             throw $exception;
