@@ -26,7 +26,10 @@ class PurchaseRepository
             $query = Purchase::with([
                 'supplier:id,code,name,phone',
                 'createdBy:id,name',
-            ])->withCount('items')->orderBy('id', 'DESC');
+            ])->withCount([
+                'items',
+                'attachments',
+            ])->orderBy('id', 'DESC');
 
             if ($search) {
                 foreach ($search as $filterKey => $filterValue) {

@@ -173,6 +173,17 @@ class Purchase extends Model
 
     /**
      *
+     * Summary: Get the scanned supplier invoices attached to this purchase, oldest first
+     *
+     * @return HasMany
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(PurchaseAttachment::class)->orderBy('id');
+    }
+
+    /**
+     *
      * Summary: Get the user who created this purchase
      *
      * @return BelongsTo

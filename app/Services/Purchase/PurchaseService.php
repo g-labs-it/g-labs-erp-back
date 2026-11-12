@@ -109,6 +109,7 @@ class PurchaseService
                 ]),
                 'items.rawMaterial:id,code,name,unit,stock_quantity,is_active,deleted_at',
                 'payments.createdBy:id,name',
+                'attachments.createdBy:id,name',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ]);
