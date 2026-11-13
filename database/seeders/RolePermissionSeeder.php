@@ -89,6 +89,12 @@ class RolePermissionSeeder extends Seeder
             'delete raw material',
             'create raw material movement',
 
+            // Recipe
+            'view recipe',
+            'create recipe',
+            'edit recipe',
+            'delete recipe',
+
             // Supplier
             'view supplier',
             'create supplier',
@@ -152,6 +158,10 @@ class RolePermissionSeeder extends Seeder
             'edit raw material',
             'delete raw material',
             'create raw material movement',
+            'view recipe',
+            'create recipe',
+            'edit recipe',
+            'delete recipe',
             'view order',
             'create order',
             'edit order',
@@ -201,6 +211,9 @@ class RolePermissionSeeder extends Seeder
             'create raw material',
             'edit raw material',
             'create raw material movement',
+            'view recipe',
+            'create recipe',
+            'edit recipe',
             'view order',
             'create order',
             'edit order',
@@ -232,6 +245,7 @@ class RolePermissionSeeder extends Seeder
             'view product',
             'view stock movement',
             'view raw material',
+            'view recipe',
             'view order',
             'create order',
             'edit order',

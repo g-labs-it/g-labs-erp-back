@@ -8,6 +8,7 @@ use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\RawMaterial;
 use App\Repositories\RawMaterial\RawMaterialRepository;
+use App\Repositories\Recipe\RecipeRepository;
 use App\Services\RawMaterialMovement\RawMaterialMovementService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -21,18 +22,22 @@ class RawMaterialService
 {
     protected RawMaterialRepository $rawMaterialRepository;
     protected RawMaterialMovementService $rawMaterialMovementService;
+    protected RecipeRepository $recipeRepository;
 
     /**
      * @param RawMaterialRepository $rawMaterialRepository
      * @param RawMaterialMovementService $rawMaterialMovementService
+     * @param RecipeRepository $recipeRepository
      */
     public function __construct(
         RawMaterialRepository      $rawMaterialRepository,
-        RawMaterialMovementService $rawMaterialMovementService
+        RawMaterialMovementService $rawMaterialMovementService,
+        RecipeRepository           $recipeRepository
     )
     {
         $this->rawMaterialRepository = $rawMaterialRepository;
         $this->rawMaterialMovementService = $rawMaterialMovementService;
+        $this->recipeRepository = $recipeRepository;
     }
 
     /**
@@ -186,6 +191,15 @@ class RawMaterialService
                 throw ValidationException::withMessages([
                     'stock_quantity' => $rawMaterial->name . ' still has stock. Adjust its stock to zero before '
                         . 'deleting it.',
+                ]);
+            }
+
+            $recipeCount = $this->recipeRepository->countUsingRawMaterial($rawMaterial->id);
+
+            if ($recipeCount > 0) {
+                throw ValidationException::withMessages([
+                    'recipes' => $rawMaterial->name . ' is used in ' . $recipeCount
+                        . ($recipeCount === 1 ? ' recipe' : ' recipes') . '. Remove it from them before deleting it.',
                 ]);
             }
 

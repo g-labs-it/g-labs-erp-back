@@ -329,7 +329,7 @@ class ProductVariantRepository
         try {
             return ProductVariant::withTrashed()
                 ->with([
-                    'product:id,name,is_purchasable,is_active,deleted_at',
+                    'product:id,name,is_purchasable,is_manufacturable,is_active,deleted_at',
                 ])
                 ->where('tenant_id', '=', $tenantId)
                 ->whereIn('id', $productVariantIds)
