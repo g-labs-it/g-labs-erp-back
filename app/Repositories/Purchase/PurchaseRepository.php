@@ -317,4 +317,31 @@ class PurchaseRepository
             throw $exception;
         }
     }
+
+    /**
+     *
+     * Summary: Save the landed unit cost of a purchase item
+     *
+     * @param PurchaseItem $purchaseItem
+     * @param float $landedCost
+     * @return PurchaseItem
+     * @throws Exception
+     */
+    public function updateItemLandedCost(PurchaseItem $purchaseItem, float $landedCost): PurchaseItem
+    {
+        try {
+            $purchaseItem->landed_cost = $landedCost;
+            $purchaseItem->save();
+
+            return $purchaseItem;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while updating the purchase item cost-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
 }

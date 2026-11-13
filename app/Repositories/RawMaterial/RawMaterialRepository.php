@@ -230,17 +230,19 @@ class RawMaterialRepository
 
     /**
      *
-     * Summary: Set the raw material's stock quantity
+     * Summary: Set the raw material's stock quantity and average cost
      *
      * @param RawMaterial $rawMaterial
      * @param float $stockQuantity
+     * @param float $averageCost
      * @return RawMaterial
      * @throws Exception
      */
-    public function updateStock(RawMaterial $rawMaterial, float $stockQuantity): RawMaterial
+    public function updateStock(RawMaterial $rawMaterial, float $stockQuantity, float $averageCost): RawMaterial
     {
         try {
             $rawMaterial->stock_quantity = $stockQuantity;
+            $rawMaterial->average_cost = $averageCost;
             $rawMaterial->save();
 
             return $rawMaterial;

@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
     'type',
     'quantity',
     'balance_after',
+    'unit_cost',
     'reference_type',
     'reference_id',
     'remarks',
@@ -37,6 +38,7 @@ class StockMovement extends Model
             'type' => 'integer',
             'quantity' => 'decimal:3',
             'balance_after' => 'decimal:3',
+            'unit_cost' => 'decimal:4',
         ];
     }
 

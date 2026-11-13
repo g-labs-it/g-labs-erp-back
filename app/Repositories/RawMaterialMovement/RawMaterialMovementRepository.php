@@ -82,6 +82,7 @@ class RawMaterialMovementRepository
             $rawMaterialMovement->type = $rawMaterialMovementData['type'];
             $rawMaterialMovement->quantity = $rawMaterialMovementData['quantity'];
             $rawMaterialMovement->balance_after = $rawMaterialMovementData['balance_after'];
+            $rawMaterialMovement->unit_cost = $rawMaterialMovementData['unit_cost'] ?? null;
             $rawMaterialMovement->reference_type = $rawMaterialMovementData['reference_type'] ?? null;
             $rawMaterialMovement->reference_id = $rawMaterialMovementData['reference_id'] ?? null;
             $rawMaterialMovement->remarks = $rawMaterialMovementData['remarks'] ?? null;

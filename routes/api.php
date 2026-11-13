@@ -26,6 +26,7 @@ use App\Http\Controllers\V1\PurchasePayment\PurchasePaymentController;
 use App\Http\Controllers\V1\RawMaterial\RawMaterialController;
 use App\Http\Controllers\V1\RawMaterialMovement\RawMaterialMovementController;
 use App\Http\Controllers\V1\PurchaseAttachment\PurchaseAttachmentController;
+use App\Http\Controllers\V1\Recipe\RecipeController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -193,5 +194,13 @@ Route::prefix('v1')->group(function () {
     Route::prefix('raw-material-movements')->middleware('auth:sanctum')->group(function () {
         Route::get('/', [RawMaterialMovementController::class, 'index']);
         Route::post('/', [RawMaterialMovementController::class, 'store']);
+    });
+
+    Route::prefix('recipes')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [RecipeController::class, 'index']);
+        Route::get('{recipeId}', [RecipeController::class, 'show']);
+        Route::post('/', [RecipeController::class, 'store']);
+        Route::put('{recipeId}', [RecipeController::class, 'update']);
+        Route::delete('{recipeId}', [RecipeController::class, 'destroy']);
     });
 });

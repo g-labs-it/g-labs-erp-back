@@ -330,6 +330,7 @@ class ProductService
                 'product_variant_id' => $productVariant->id,
                 'type' => StockMovementConstant::TYPE_OPENING,
                 'quantity' => $variantData['opening_stock'],
+                'unit_cost' => $variantData['opening_cost'] ?? null,
                 'remarks' => 'Opening stock',
             ]);
         }
