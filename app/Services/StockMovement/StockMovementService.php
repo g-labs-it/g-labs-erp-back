@@ -4,6 +4,7 @@ namespace App\Services\StockMovement;
 
 use App\Constants\StockMovementConstant;
 use App\Helpers\ApiExceptionHelper;
+use App\Helpers\AverageCostHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\StockMovement;
 use App\Repositories\ProductVariant\ProductVariantRepository;
@@ -98,14 +99,26 @@ class StockMovementService
                 ]);
             }
 
+            $currentAverage = (float)$productVariant->average_cost;
+            $unitCost = isset($stockMovementData['unit_cost']) && $stockMovementData['unit_cost'] !== ''
+                ? round((float)$stockMovementData['unit_cost'], 4)
+                : null;
+
             $this->productVariantRepository->updateStock(
                 productVariant: $productVariant,
-                stockQuantity: $balanceAfter
+                stockQuantity: $balanceAfter,
+                averageCost: AverageCostHelper::after(
+                    currentStock: $currentStock,
+                    currentAverage: $currentAverage,
+                    quantity: $quantity,
+                    unitCost: $unitCost
+                )
             );
 
             $stockMovementData['tenant_id'] = $productVariant->tenant_id;
             $stockMovementData['quantity'] = $quantity;
             $stockMovementData['balance_after'] = $balanceAfter;
+            $stockMovementData['unit_cost'] = $unitCost ?? $currentAverage;
             $stockMovementData['created_by'] = Auth::id() ?? null;
 
             $stockMovement = $this->stockMovementRepository->store($stockMovementData);

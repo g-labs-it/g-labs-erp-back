@@ -20,6 +20,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'category',
     'unit',
     'stock_quantity',
+    'average_cost',
     'reorder_level',
     'remarks',
     'is_active',
@@ -41,6 +42,7 @@ class RawMaterial extends Model
         return [
             'tenant_id' => 'integer',
             'stock_quantity' => 'decimal:3',
+            'average_cost' => 'decimal:4',
             'reorder_level' => 'decimal:3',
             'is_active' => 'integer',
         ];

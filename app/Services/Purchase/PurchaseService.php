@@ -394,7 +394,9 @@ class PurchaseService
      *
      * Summary: Add the purchase's items to stock (TYPE_PURCHASE) or take them back out
      * (TYPE_PURCHASE_RETURN), with the purchase as the movement reference. Product lines move
-     * product stock and raw material lines move raw material stock; rows are locked in ID order
+     * product stock and raw material lines move raw material stock; rows are locked in ID order.
+     * Receiving saves each line's landed cost and moves stock at it, so it feeds the average cost;
+     * a return takes the same cost back out (one received before costing moves at the average).
      * Runs inside the caller's transaction
      *
      * @param Purchase $purchase
@@ -410,6 +412,17 @@ class PurchaseService
         $sign = $isReceiving ? 1 : -1;
         $remarks = ($isReceiving ? 'Received with purchase ' : 'Purchase cancelled: ') . $purchase->code;
 
+        if ($isReceiving) {
+            $landedCosts = $this->landedCosts($purchase, $purchaseItems);
+
+            foreach ($purchaseItems as $purchaseItem) {
+                $this->purchaseRepository->updateItemLandedCost(
+                    purchaseItem: $purchaseItem,
+                    landedCost: $landedCosts[$purchaseItem->id]
+                );
+            }
+        }
+
         $productItems = $purchaseItems->whereNotNull('product_variant_id')->sortBy('product_variant_id');
         $rawMaterialItems = $purchaseItems->whereNotNull('raw_material_id')->sortBy('raw_material_id');
 
@@ -421,6 +434,7 @@ class PurchaseService
                     'product_variant_id' => $purchaseItem->product_variant_id,
                     'type' => $type,
                     'quantity' => $sign * (float)$purchaseItem->quantity,
+                    'unit_cost' => $purchaseItem->landed_cost,
                     'reference_type' => Purchase::class,
                     'reference_id' => $purchase->id,
                     'remarks' => $remarks,
@@ -438,12 +452,47 @@ class PurchaseService
                         ? RawMaterialMovementConstant::TYPE_PURCHASE
                         : RawMaterialMovementConstant::TYPE_PURCHASE_RETURN,
                     'quantity' => $sign * (float)$purchaseItem->quantity,
+                    'unit_cost' => $purchaseItem->landed_cost,
                     'reference_type' => Purchase::class,
                     'reference_id' => $purchase->id,
                     'remarks' => $remarks,
                 ])
             );
         }
+    }
+
+    /**
+     *
+     * Summary: What one unit of each line really cost: the line total plus its share of the
+     * purchase's delivery fee less its share of the discount, divided by the quantity. The
+     * difference is shared out by line total, or by quantity when every line is free
+     *
+     * @param Purchase $purchase
+     * @param Collection $purchaseItems
+     * @return array<int, float>
+     */
+    private function landedCosts(Purchase $purchase, Collection $purchaseItems): array
+    {
+        $subtotal = (float)$purchaseItems->sum(fn(PurchaseItem $item) => (float)$item->line_total);
+        $totalQuantity = (float)$purchaseItems->sum(fn(PurchaseItem $item) => (float)$item->quantity);
+        $difference = (float)$purchase->total - $subtotal;
+
+        $landedCosts = [];
+
+        foreach ($purchaseItems as $purchaseItem) {
+            $lineTotal = (float)$purchaseItem->line_total;
+            $quantity = (float)$purchaseItem->quantity;
+
+            $weight = $subtotal > 0
+                ? $lineTotal / $subtotal
+                : ($totalQuantity > 0 ? $quantity / $totalQuantity : 0);
+
+            $landedCosts[$purchaseItem->id] = $quantity > 0
+                ? round(max(($lineTotal + $difference * $weight) / $quantity, 0), 4)
+                : 0;
+        }
+
+        return $landedCosts;
     }
 
     /**

@@ -83,6 +83,7 @@ class StockMovementRepository
             $stockMovement->type = $stockMovementData['type'];
             $stockMovement->quantity = $stockMovementData['quantity'];
             $stockMovement->balance_after = $stockMovementData['balance_after'];
+            $stockMovement->unit_cost = $stockMovementData['unit_cost'] ?? null;
             $stockMovement->reference_type = $stockMovementData['reference_type'] ?? null;
             $stockMovement->reference_id = $stockMovementData['reference_id'] ?? null;
             $stockMovement->remarks = $stockMovementData['remarks'] ?? null;

@@ -11,5 +11,5 @@ class ProductConstant
 
     const string DEFAULT_UNIT = 'pcs';
 
-    const array UNITS = ['pcs', 'set', 'pair', 'box', 'roll', 'm', 'cm', 'kg', 'g', 'l', 'ml'];
+    const array UNITS = ['pcs', 'set', 'pair', 'box', 'roll', 'm', 'cm', 'yd', 'kg', 'g', 'l', 'ml'];
 }
