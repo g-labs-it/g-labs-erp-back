@@ -106,6 +106,7 @@ class QuotationService
                     'is_active',
                     'deleted_at',
                 ]),
+                'items.productVariant.product:id,unit,is_manufacturable',
                 'order:id,code,status',
                 'createdBy:id,name',
                 'updatedBy:id,name',

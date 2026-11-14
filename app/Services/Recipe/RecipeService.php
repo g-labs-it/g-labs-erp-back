@@ -9,6 +9,7 @@ use App\Models\Recipe;
 use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\RawMaterial\RawMaterialRepository;
 use App\Repositories\Recipe\RecipeRepository;
+use App\Services\CostType\CostTypeService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -22,18 +23,22 @@ class RecipeService
     protected RecipeRepository $recipeRepository;
     protected ProductVariantRepository $productVariantRepository;
     protected RawMaterialRepository $rawMaterialRepository;
+    protected CostTypeService $costTypeService;
 
     /**
      * @param RecipeRepository $recipeRepository
      * @param ProductVariantRepository $productVariantRepository
      * @param RawMaterialRepository $rawMaterialRepository
+     * @param CostTypeService $costTypeService
      */
     public function __construct(
         RecipeRepository         $recipeRepository,
         ProductVariantRepository $productVariantRepository,
-        RawMaterialRepository    $rawMaterialRepository
+        RawMaterialRepository    $rawMaterialRepository,
+        CostTypeService          $costTypeService
     )
     {
+        $this->costTypeService = $costTypeService;
         $this->recipeRepository = $recipeRepository;
         $this->productVariantRepository = $productVariantRepository;
         $this->rawMaterialRepository = $rawMaterialRepository;
@@ -115,6 +120,11 @@ class RecipeService
                 tenantId: $tenantId,
                 recipeItems: $recipeData['recipe_items']
             );
+            $this->costTypeService->ensureUsable(
+                tenantId: $tenantId,
+                costLines: $recipeData['recipe_costs'] ?? [],
+                field: 'recipe_costs'
+            );
 
             $recipeData['tenant_id'] = $tenantId;
             $recipeData['is_active'] = $recipeData['is_active'] ?? RecipeConstant::ACTIVE;
@@ -123,6 +133,7 @@ class RecipeService
             $recipe = $this->recipeRepository->store($recipeData);
 
             $this->recipeRepository->replaceItems($recipe, $recipeData['recipe_items']);
+            $this->recipeRepository->replaceCosts($recipe, $recipeData['recipe_costs'] ?? []);
 
             DB::commit();
 
@@ -172,11 +183,17 @@ class RecipeService
                 tenantId: $tenantId,
                 recipeItems: $recipeData['recipe_items']
             );
+            $this->costTypeService->ensureUsable(
+                tenantId: $tenantId,
+                costLines: $recipeData['recipe_costs'] ?? [],
+                field: 'recipe_costs'
+            );
 
             $recipeData['updated_by'] = Auth::id() ?? null;
 
             $this->recipeRepository->update($recipe, $recipeData);
             $this->recipeRepository->replaceItems($recipe, $recipeData['recipe_items']);
+            $this->recipeRepository->replaceCosts($recipe, $recipeData['recipe_costs'] ?? []);
 
             DB::commit();
 

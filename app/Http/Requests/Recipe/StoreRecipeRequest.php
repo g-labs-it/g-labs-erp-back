@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Recipe;
 
+use App\Constants\CostTypeConstant;
 use App\Constants\RecipeConstant;
 use App\Http\Requests\BaseRequest;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -26,12 +27,14 @@ class StoreRecipeRequest extends BaseRequest
                     ->whereNull('deleted_at')
                     ->ignore($this->route('recipeId')),
             ],
-            'labour_cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'is_active' => ['required', 'boolean', Rule::in([RecipeConstant::ACTIVE, RecipeConstant::INACTIVE])],
             'recipe_items' => ['required', 'array', 'min:1', 'max:' . RecipeConstant::MAX_ITEMS],
             'recipe_items.*.raw_material_id' => ['required', 'integer', 'distinct'],
             'recipe_items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:9999999'],
+            'recipe_costs' => ['nullable', 'array', 'max:' . CostTypeConstant::MAX_RECIPE_COSTS],
+            'recipe_costs.*.cost_type_id' => ['required', 'integer', 'distinct'],
+            'recipe_costs.*.amount' => ['required', 'numeric', 'min:0', 'max:9999999999'],
         ];
     }
 
@@ -49,6 +52,7 @@ class StoreRecipeRequest extends BaseRequest
             'recipe_items.min' => 'Add at least one raw material.',
             'recipe_items.*.raw_material_id.distinct' => 'This raw material is already on the recipe.',
             'recipe_items.*.quantity.gt' => 'The quantity must be more than zero.',
+            'recipe_costs.*.cost_type_id.distinct' => 'This cost is already on the recipe.',
         ];
     }
 }
