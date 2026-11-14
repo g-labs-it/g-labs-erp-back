@@ -11,6 +11,8 @@ class StockMovementConstant
     const int TYPE_SALE_RETURN = 5;
     const int TYPE_PURCHASE = 6;
     const int TYPE_PURCHASE_RETURN = 7;
+    const int TYPE_PRODUCTION = 8;
+    const int TYPE_PRODUCTION_RETURN = 9;
 
     const array TYPES = [
         self::TYPE_OPENING => 'Opening Stock',
@@ -20,6 +22,8 @@ class StockMovementConstant
         self::TYPE_SALE_RETURN => 'Sale Return',
         self::TYPE_PURCHASE => 'Purchase',
         self::TYPE_PURCHASE_RETURN => 'Purchase Return',
+        self::TYPE_PRODUCTION => 'Production',
+        self::TYPE_PRODUCTION_RETURN => 'Production Cancelled',
     ];
 
     const array MANUAL_TYPES = [

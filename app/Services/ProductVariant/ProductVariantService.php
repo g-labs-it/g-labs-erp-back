@@ -66,7 +66,7 @@ class ProductVariantService
             );
 
             $productVariant->load(
-                'product:id,code,name,type,unit',
+                'product:id,code,name,is_purchasable,is_manufacturable,unit',
                 'optionValues.option:id,name'
             );
 

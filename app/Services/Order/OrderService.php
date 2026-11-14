@@ -125,6 +125,8 @@ class OrderService
                     'is_active',
                     'deleted_at',
                 ]),
+                'items.productVariant.product:id,unit,is_manufacturable',
+                'productionOrders:id,order_id,code,product_variant_id,status,quantity,completed_at',
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
                 'invoice:id,order_id,code',
