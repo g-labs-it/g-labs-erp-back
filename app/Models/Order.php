@@ -186,6 +186,17 @@ class Order extends Model
 
     /**
      *
+     * Summary: Get the production orders making products for this order, oldest first
+     *
+     * @return HasMany
+     */
+    public function productionOrders(): HasMany
+    {
+        return $this->hasMany(ProductionOrder::class)->orderBy('id');
+    }
+
+    /**
+     *
      * Summary: Get the items of this order, in display order
      *
      * @return HasMany

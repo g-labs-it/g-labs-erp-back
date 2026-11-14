@@ -27,6 +27,8 @@ use App\Http\Controllers\V1\RawMaterial\RawMaterialController;
 use App\Http\Controllers\V1\RawMaterialMovement\RawMaterialMovementController;
 use App\Http\Controllers\V1\PurchaseAttachment\PurchaseAttachmentController;
 use App\Http\Controllers\V1\Recipe\RecipeController;
+use App\Http\Controllers\V1\ProductionOrder\ProductionOrderController;
+use App\Http\Controllers\V1\CostType\CostTypeController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -202,5 +204,22 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [RecipeController::class, 'store']);
         Route::put('{recipeId}', [RecipeController::class, 'update']);
         Route::delete('{recipeId}', [RecipeController::class, 'destroy']);
+    });
+
+    Route::prefix('production-orders')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ProductionOrderController::class, 'index']);
+        Route::get('{productionOrderId}', [ProductionOrderController::class, 'show']);
+        Route::post('/', [ProductionOrderController::class, 'store']);
+        Route::put('{productionOrderId}', [ProductionOrderController::class, 'update']);
+        Route::put('{productionOrderId}/status', [ProductionOrderController::class, 'updateStatus']);
+        Route::delete('{productionOrderId}', [ProductionOrderController::class, 'destroy']);
+    });
+
+    Route::prefix('cost-types')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [CostTypeController::class, 'index']);
+        Route::get('{costTypeId}', [CostTypeController::class, 'show']);
+        Route::post('/', [CostTypeController::class, 'store']);
+        Route::put('{costTypeId}', [CostTypeController::class, 'update']);
+        Route::delete('{costTypeId}', [CostTypeController::class, 'destroy']);
     });
 });

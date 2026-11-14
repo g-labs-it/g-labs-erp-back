@@ -15,13 +15,12 @@ use Spatie\Activitylog\Support\LogOptions;
 #[Fillable([
     'tenant_id',
     'product_variant_id',
-    'labour_cost',
     'remarks',
     'is_active',
     'created_by',
     'updated_by',
 ])]
-#[Appends(['material_cost', 'unit_cost'])]
+#[Appends(['material_cost', 'other_cost', 'unit_cost'])]
 class Recipe extends Model
 {
     use SoftDeletes, LogsActivity;
@@ -36,7 +35,6 @@ class Recipe extends Model
         return [
             'tenant_id' => 'integer',
             'product_variant_id' => 'integer',
-            'labour_cost' => 'decimal:2',
             'is_active' => 'integer',
         ];
     }
@@ -50,7 +48,7 @@ class Recipe extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['product_variant_id', 'labour_cost', 'remarks', 'is_active'])
+            ->logOnly(['product_variant_id', 'remarks', 'is_active'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges()
             ->useLogName('recipe');
@@ -78,15 +76,33 @@ class Recipe extends Model
 
     /**
      *
-     * Summary: The estimated cost of one unit: materials plus labour. Null until the items are loaded
+     * Summary: The cost lines (labour, cutting, packing...) for one unit. Null until they are loaded
+     *
+     * @return Attribute
+     */
+    protected function otherCost(): Attribute
+    {
+        return Attribute::get(function () {
+            if (!$this->relationLoaded('costs')) {
+                return null;
+            }
+
+            return round($this->costs->sum(fn(RecipeCost $cost) => (float)$cost->amount), 2);
+        });
+    }
+
+    /**
+     *
+     * Summary: The estimated cost of one unit: materials plus the cost lines. Null until the items
+     * and cost lines are loaded
      *
      * @return Attribute
      */
     protected function unitCost(): Attribute
     {
-        return Attribute::get(fn() => $this->material_cost === null
+        return Attribute::get(fn() => $this->material_cost === null || $this->other_cost === null
             ? null
-            : round($this->material_cost + (float)$this->labour_cost, 2));
+            : round($this->material_cost + $this->other_cost, 2));
     }
 
     /**
@@ -120,6 +136,17 @@ class Recipe extends Model
     public function items(): HasMany
     {
         return $this->hasMany(RecipeItem::class)->orderBy('position');
+    }
+
+    /**
+     *
+     * Summary: Get the cost lines for one unit, in display order
+     *
+     * @return HasMany
+     */
+    public function costs(): HasMany
+    {
+        return $this->hasMany(RecipeCost::class)->orderBy('position');
     }
 
     /**

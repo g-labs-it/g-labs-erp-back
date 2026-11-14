@@ -4,6 +4,7 @@ namespace App\Repositories\Recipe;
 
 use App\Helpers\ApiExceptionHelper;
 use App\Models\Recipe;
+use App\Models\RecipeCost;
 use App\Models\RecipeItem;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -26,7 +27,8 @@ class RecipeRepository
             $query = Recipe::with([
                 'productVariant:id,product_id,sku,name,image,selling_price,average_cost,deleted_at',
                 'productVariant.product:id,code,name,unit,is_manufacturable,deleted_at',
-                'items.rawMaterial:id,code,name,unit,average_cost,deleted_at',
+                'items.rawMaterial:id,code,name,unit,average_cost,stock_quantity,is_active,deleted_at',
+                'costs.costType:id,name,is_active,deleted_at',
             ])->withCount([
                 'items',
             ])->orderBy('id', 'DESC');
@@ -105,6 +107,7 @@ class RecipeRepository
                 'productVariant:id,product_id,sku,name,image,selling_price,average_cost,deleted_at',
                 'productVariant.product:id,code,name,unit,is_manufacturable,deleted_at',
                 'items.rawMaterial:id,code,name,unit,average_cost,stock_quantity,is_active,deleted_at',
+                'costs.costType:id,name,is_active,deleted_at',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ])->where('tenant_id', '=', $tenantId)->findOrFail($recipeId);
@@ -133,7 +136,6 @@ class RecipeRepository
             $recipe = new Recipe();
             $recipe->tenant_id = $recipeData['tenant_id'];
             $recipe->product_variant_id = $recipeData['product_variant_id'];
-            $recipe->labour_cost = $recipeData['labour_cost'] ?? 0;
             $recipe->remarks = $recipeData['remarks'] ?? null;
             $recipe->is_active = $recipeData['is_active'];
             $recipe->created_by = $recipeData['created_by'];
@@ -165,7 +167,6 @@ class RecipeRepository
         try {
             if (isset($recipeData['product_variant_id'])) $recipe->product_variant_id =
                 $recipeData['product_variant_id'];
-            if (array_key_exists('labour_cost', $recipeData)) $recipe->labour_cost = $recipeData['labour_cost'] ?? 0;
             if (array_key_exists('remarks', $recipeData)) $recipe->remarks = $recipeData['remarks'];
             if (isset($recipeData['is_active'])) $recipe->is_active = $recipeData['is_active'];
             $recipe->updated_by = $recipeData['updated_by'];
@@ -233,6 +234,39 @@ class RecipeRepository
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while saving recipe items-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Replace the recipe's cost lines with the given ones
+     *
+     * @param Recipe $recipe
+     * @param array $recipeCosts
+     * @return void
+     * @throws Exception
+     */
+    public function replaceCosts(Recipe $recipe, array $recipeCosts): void
+    {
+        try {
+            RecipeCost::where('recipe_id', '=', $recipe->id)->delete();
+
+            foreach (array_values($recipeCosts) as $position => $recipeCostData) {
+                $recipeCost = new RecipeCost();
+                $recipeCost->recipe_id = $recipe->id;
+                $recipeCost->cost_type_id = $recipeCostData['cost_type_id'];
+                $recipeCost->amount = round((float)$recipeCostData['amount'], 2);
+                $recipeCost->position = $position;
+                $recipeCost->save();
+            }
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while saving recipe costs-(repository): '
             );
 
             throw $exception;
