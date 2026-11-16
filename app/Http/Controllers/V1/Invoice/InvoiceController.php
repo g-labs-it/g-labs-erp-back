@@ -117,7 +117,10 @@ class InvoiceController extends Controller implements HasMiddleware
     public function pdf(Request $request, int $invoiceId): Response|JsonResponse
     {
         try {
-            $invoicePdf = $this->invoiceService->pdf($invoiceId);
+            $invoicePdf = $this->invoiceService->pdf(
+                invoiceId: $invoiceId,
+                combineCustomizations: $request->boolean('combine')
+            );
 
             $disposition = $request->boolean('download') ? 'attachment' : 'inline';
 

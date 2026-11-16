@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Order;
 
+use App\Constants\CustomizationConstant;
 use App\Constants\OrderConstant;
 use App\Constants\OrderPaymentConstant;
 use App\Helpers\PhoneNumberHelper;
@@ -119,6 +120,10 @@ class StoreOrderRequest extends BaseRequest
             ],
             'order_items.*.discount_value' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'order_items.*.remarks' => ['nullable', 'string', 'max:1000'],
+            'order_items.*.customizations' => ['nullable', 'array', 'max:' . CustomizationConstant::MAX_PER_ITEM],
+            'order_items.*.customizations.*.customization_id' => ['required', 'integer'],
+            'order_items.*.customizations.*.details' => ['nullable', 'string', 'max:255'],
+            'order_items.*.customizations.*.unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'customer_id' => [
                 'exclude_with:customer',
                 'required',
@@ -164,6 +169,8 @@ class StoreOrderRequest extends BaseRequest
             'order_items.required' => 'Add at least one item.',
             'order_items.*.product_variant_id.distinct' => 'This item is already on the order.',
             'order_items.*.quantity.gt' => 'The quantity must be more than zero.',
+            'order_items.*.customizations.max' => 'A line can have at most ' . CustomizationConstant::MAX_PER_ITEM . ' customizations.',
+            'order_items.*.customizations.*.customization_id.required' => 'Select a customization.',
             'customer_id.required' => 'Select or add a customer.',
             'customer.name.required_with' => 'The customer name is required.',
             'customer.phone.required_with' => 'The customer phone number is required.',
