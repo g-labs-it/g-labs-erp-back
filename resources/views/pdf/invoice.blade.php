@@ -261,7 +261,7 @@
     .totals-label.discount-label,
     .totals-value.discount-value {
         color: {{ $themeColor }}
-                                !important;
+                                    !important;
     }
 </style>
 
@@ -315,7 +315,11 @@
 </table>
 
 @php
-    $hasItemDescriptions = $order->items->contains(fn($i) => filled($i->variant_name));
+    // This column also holds the details of each customization listed as its own row (all of them,
+    // or only the one-time charges when the per-unit ones are combined into the product)
+    $hasItemDescriptions = $order->items->contains(fn($i) => filled($i->variant_name)
+        || $i->customizations->contains(fn($line) => filled($line->details)
+            && (!$combine || $line->charge_type === \App\Constants\CustomizationConstant::CHARGE_ONCE)));
     $lineDiscountsEnabled = $order->items->contains(fn($i) => (float)$i->discount > 0);
 @endphp
 <table class="items-table">
@@ -334,31 +338,15 @@
     </tr>
     </thead>
     <tbody>
-    @foreach($order->items as $item)
-        <tr>
-            <td>
-                <p class="item-name">{{ $item->product_name }}</p>
-            </td>
-            @if($hasItemDescriptions)
-                <td>{{ $item->variant_name }}</td>
-            @endif
-            <td class="td-price">{{ $money($item->unit_price) }}</td>
-            <td class="td-qty">{{ $quantity($item->quantity) }}</td>
-            @if($lineDiscountsEnabled)
-                <td class="td-discount">
-                    @if((float)$item->discount > 0)
-                        @if($isPercentage($item->discount_type))
-                            <span class="discount-percentage">(* {{ (float)$item->discount_value }}%)</span>
-                        @endif
-                        -{{ $money($item->discount) }}
-                    @else
-                        -
-                    @endif
-                </td>
-            @endif
-            <td class="td-total">{{ $money($item->line_total) }}</td>
-        </tr>
-    @endforeach
+    @include('pdf.partials.item-rows', [
+        'items' => $order->items,
+        'combine' => $combine,
+        'hasNotesColumn' => $hasItemDescriptions,
+        'lineDiscountsEnabled' => $lineDiscountsEnabled,
+        'money' => $money,
+        'quantity' => $quantity,
+        'isPercentage' => $isPercentage,
+    ])
     </tbody>
 </table>
 

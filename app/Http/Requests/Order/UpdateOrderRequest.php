@@ -16,6 +16,7 @@ class UpdateOrderRequest extends StoreOrderRequest
     {
         $rules = array_merge(parent::rules(), [
             'order_items.*.id' => ['nullable', 'integer', 'distinct'],
+            'order_items.*.customizations.*.id' => ['nullable', 'integer'],
         ]);
 
         // Payments of an existing order are recorded from the order itself, not by editing it

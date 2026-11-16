@@ -29,6 +29,7 @@ use App\Http\Controllers\V1\PurchaseAttachment\PurchaseAttachmentController;
 use App\Http\Controllers\V1\Recipe\RecipeController;
 use App\Http\Controllers\V1\ProductionOrder\ProductionOrderController;
 use App\Http\Controllers\V1\CostType\CostTypeController;
+use App\Http\Controllers\V1\Customization\CustomizationController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -221,5 +222,13 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [CostTypeController::class, 'store']);
         Route::put('{costTypeId}', [CostTypeController::class, 'update']);
         Route::delete('{costTypeId}', [CostTypeController::class, 'destroy']);
+    });
+
+    Route::prefix('customizations')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [CustomizationController::class, 'index']);
+        Route::get('{customizationId}', [CustomizationController::class, 'show']);
+        Route::post('/', [CustomizationController::class, 'store']);
+        Route::put('{customizationId}', [CustomizationController::class, 'update']);
+        Route::delete('{customizationId}', [CustomizationController::class, 'destroy']);
     });
 });

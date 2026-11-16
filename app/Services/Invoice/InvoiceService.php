@@ -128,10 +128,11 @@ class InvoiceService
      * Summary: View or download the invoice PDF
      *
      * @param int $invoiceId
+     * @param bool $combineCustomizations
      * @return array{content: string, filename: string}
      * @throws Exception
      */
-    public function pdf(int $invoiceId): array
+    public function pdf(int $invoiceId, bool $combineCustomizations = false): array
     {
         try {
             $tenantId = TenantContextHelper::requireTenantId();
@@ -144,7 +145,7 @@ class InvoiceService
             $invoice->load([
                 'tenant',
                 'order.customer:id,name,phone,email,address,city',
-                'order.items',
+                'order.items.customizations',
                 'order.payments',
             ]);
 
@@ -152,6 +153,7 @@ class InvoiceService
             $currency = $tenantSetting->currency ?? TenantSettingConstant::DEFAULT_CURRENCY;
 
             $pdf = Pdf::loadView('pdf.invoice', [
+                'combine' => $combineCustomizations,
                 'invoice' => $invoice,
                 'order' => $invoice->order,
                 'tenant' => $invoice->tenant,

@@ -16,6 +16,7 @@ use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\TenantIntegration\TenantIntegrationRepository;
 use App\Services\Courier\FardarCourierService;
 use App\Services\Customer\CustomerService;
+use App\Services\Customization\CustomizationService;
 use App\Services\Quotation\QuotationService;
 use App\Services\StockMovement\StockMovementService;
 use Exception;
@@ -38,6 +39,7 @@ class OrderService
     protected FardarCourierService $fardarCourierService;
     protected OrderPaymentRepository $orderPaymentRepository;
     protected QuotationService $quotationService;
+    protected CustomizationService $customizationService;
 
     /**
      * @param OrderRepository $orderRepository
@@ -48,6 +50,7 @@ class OrderService
      * @param FardarCourierService $fardarCourierService
      * @param OrderPaymentRepository $orderPaymentRepository
      * @param QuotationService $quotationService
+     * @param CustomizationService $customizationService
      */
     public function __construct(
         OrderRepository             $orderRepository,
@@ -57,10 +60,12 @@ class OrderService
         TenantIntegrationRepository $tenantIntegrationRepository,
         FardarCourierService        $fardarCourierService,
         OrderPaymentRepository      $orderPaymentRepository,
-        QuotationService            $quotationService
+        QuotationService            $quotationService,
+        CustomizationService        $customizationService
     )
     {
         $this->quotationService = $quotationService;
+        $this->customizationService = $customizationService;
         $this->orderPaymentRepository = $orderPaymentRepository;
         $this->tenantIntegrationRepository = $tenantIntegrationRepository;
         $this->fardarCourierService = $fardarCourierService;
@@ -126,6 +131,7 @@ class OrderService
                     'deleted_at',
                 ]),
                 'items.productVariant.product:id,unit,is_manufacturable',
+                'items.customizations',
                 'productionOrders:id,order_id,code,product_variant_id,status,quantity,completed_at',
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
@@ -182,7 +188,10 @@ class OrderService
 
             $order = $this->orderRepository->store($orderData);
 
-            $this->orderRepository->syncOrderItems($order, $orderItems);
+            $this->customizationService->saveLines(
+                savedItems: $this->orderRepository->syncOrderItems($order, $orderItems),
+                itemsData: $orderItems
+            );
 
             if ($order->paid_amount > 0) {
                 $this->orderPaymentRepository->store([
@@ -293,7 +302,10 @@ class OrderService
 
             $order = $this->orderRepository->update($order, $orderData);
 
-            $this->orderRepository->syncOrderItems($order, $orderItems);
+            $this->customizationService->saveLines(
+                savedItems: $this->orderRepository->syncOrderItems($order, $orderItems),
+                itemsData: $orderItems
+            );
 
             if (in_array($order->status, OrderConstant::STOCK_HOLDING_STATUSES, true)) {
                 $quantities = $this->quantitiesByVariant($orderItems, -1);
@@ -584,8 +596,8 @@ class OrderService
 
     /**
      *
-     * Summary: Turn the requested items into rows to save, with the product snapshot and line total.
-     * A variant that is new to the order must be active; items already on it keep their snapshot.
+     * Summary: Turn the requested items into rows to save, with the product snapshot and line total
+     * A variant that is new to the order must be active; items already on it keep their snapshot
      *
      * @param int $tenantId
      * @param array $orderItems
@@ -635,7 +647,16 @@ class OrderService
             $quantity = round((float)$orderItemData['quantity'], 3);
             $discountType = (int)($orderItemData['discount_type'] ?? OrderConstant::DISCOUNT_TYPE_AMOUNT);
             $discountValue = round((float)($orderItemData['discount_value'] ?? 0), 2);
-            $grossTotal = round($unitPrice * $quantity, 2);
+
+            $customizationLines = $this->customizationService->buildLines(
+                tenantId: $tenantId,
+                customizationLines: $orderItemData['customizations'] ?? [],
+                itemQuantity: $quantity,
+                existingLines: $existingItem ? $existingItem->customizations->keyBy('id') : new Collection(),
+                field: 'order_items.' . $index . '.customizations'
+            );
+
+            $grossTotal = round($unitPrice * $quantity + $customizationLines['total'], 2);
 
             $discount = $this->discountAmount(
                 discountType: $discountType,
@@ -654,6 +675,8 @@ class OrderService
                 'price_type' => $orderItemData['price_type'],
                 'unit_price' => $unitPrice,
                 'quantity' => $quantity,
+                'customization_total' => $customizationLines['total'],
+                'customizations' => $customizationLines['rows'],
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
                 'discount' => $discount,
