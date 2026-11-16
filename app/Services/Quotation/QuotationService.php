@@ -14,6 +14,7 @@ use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\Quotation\QuotationRepository;
 use App\Repositories\TenantSetting\TenantSettingRepository;
 use App\Services\Customer\CustomerService;
+use App\Services\Customization\CustomizationService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Exception;
 use finfo;
@@ -31,24 +32,28 @@ class QuotationService
     protected ProductVariantRepository $productVariantRepository;
     protected CustomerService $customerService;
     protected TenantSettingRepository $tenantSettingRepository;
+    protected CustomizationService $customizationService;
 
     /**
      * @param QuotationRepository $quotationRepository
      * @param ProductVariantRepository $productVariantRepository
      * @param CustomerService $customerService
      * @param TenantSettingRepository $tenantSettingRepository
+     * @param CustomizationService $customizationService
      */
     public function __construct(
         QuotationRepository      $quotationRepository,
         ProductVariantRepository $productVariantRepository,
         CustomerService          $customerService,
-        TenantSettingRepository  $tenantSettingRepository
+        TenantSettingRepository  $tenantSettingRepository,
+        CustomizationService     $customizationService
     )
     {
         $this->quotationRepository = $quotationRepository;
         $this->productVariantRepository = $productVariantRepository;
         $this->customerService = $customerService;
         $this->tenantSettingRepository = $tenantSettingRepository;
+        $this->customizationService = $customizationService;
     }
 
     /**
@@ -107,6 +112,7 @@ class QuotationService
                     'deleted_at',
                 ]),
                 'items.productVariant.product:id,unit,is_manufacturable',
+                'items.customizations',
                 'order:id,code,status',
                 'createdBy:id,name',
                 'updatedBy:id,name',
@@ -160,7 +166,10 @@ class QuotationService
 
             $quotation = $this->quotationRepository->store($quotationData);
 
-            $this->quotationRepository->syncQuotationItems($quotation, $quotationItems);
+            $this->customizationService->saveLines(
+                savedItems: $this->quotationRepository->syncQuotationItems($quotation, $quotationItems),
+                itemsData: $quotationItems
+            );
 
             DB::commit();
 
@@ -215,7 +224,10 @@ class QuotationService
 
             $quotation = $this->quotationRepository->update($quotation, $quotationData);
 
-            $this->quotationRepository->syncQuotationItems($quotation, $quotationItems);
+            $this->customizationService->saveLines(
+                savedItems: $this->quotationRepository->syncQuotationItems($quotation, $quotationItems),
+                itemsData: $quotationItems
+            );
 
             DB::commit();
 
@@ -403,10 +415,11 @@ class QuotationService
      * and invoice settings
      *
      * @param int $quotationId
+     * @param bool $combineCustomizations
      * @return array{content: string, filename: string}
      * @throws Exception
      */
-    public function pdf(int $quotationId): array
+    public function pdf(int $quotationId, bool $combineCustomizations = false): array
     {
         try {
             $tenantId = TenantContextHelper::requireTenantId();
@@ -419,13 +432,14 @@ class QuotationService
             $quotation->load([
                 'tenant',
                 'customer:id,name,phone,email,address,city',
-                'items',
+                'items.customizations',
             ]);
 
             $tenantSetting = $this->tenantSettingRepository->show($tenantId);
             $currency = $tenantSetting->currency ?? TenantSettingConstant::DEFAULT_CURRENCY;
 
             $pdf = Pdf::loadView('pdf.quotation', [
+                'combine' => $combineCustomizations,
                 'quotation' => $quotation,
                 'tenant' => $quotation->tenant,
                 'setting' => $tenantSetting,
@@ -543,7 +557,16 @@ class QuotationService
             $quantity = round((float)$quotationItemData['quantity'], 3);
             $discountType = (int)($quotationItemData['discount_type'] ?? OrderConstant::DISCOUNT_TYPE_AMOUNT);
             $discountValue = round((float)($quotationItemData['discount_value'] ?? 0), 2);
-            $grossTotal = round($unitPrice * $quantity, 2);
+
+            $customizationLines = $this->customizationService->buildLines(
+                tenantId: $tenantId,
+                customizationLines: $quotationItemData['customizations'] ?? [],
+                itemQuantity: $quantity,
+                existingLines: $existingItem ? $existingItem->customizations->keyBy('id') : new Collection(),
+                field: 'quotation_items.' . $index . '.customizations'
+            );
+
+            $grossTotal = round($unitPrice * $quantity + $customizationLines['total'], 2);
 
             $discount = $this->discountAmount(
                 discountType: $discountType,
@@ -562,6 +585,8 @@ class QuotationService
                 'price_type' => $quotationItemData['price_type'],
                 'unit_price' => $unitPrice,
                 'quantity' => $quantity,
+                'customization_total' => $customizationLines['total'],
+                'customizations' => $customizationLines['rows'],
                 'discount_type' => $discountType,
                 'discount_value' => $discountValue,
                 'discount' => $discount,

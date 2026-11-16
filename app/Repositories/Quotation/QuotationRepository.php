@@ -281,7 +281,9 @@ class QuotationRepository
     public function itemsFor(int $quotationId): Collection
     {
         try {
-            return QuotationItem::where('quotation_id', '=', $quotationId)->get();
+            return QuotationItem::with('customizations')
+                ->where('quotation_id', '=', $quotationId)
+                ->get();
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -296,23 +298,24 @@ class QuotationRepository
     /**
      *
      * Summary: Save the quotation's items: rows with an id are updated, new rows are created and
-     * items no longer listed are removed
+     * items no longer listed are removed. Returns the saved items under the same keys as the list
      *
      * @param Quotation $quotation
      * @param array $quotationItems
-     * @return void
+     * @return array<int, QuotationItem>
      * @throws Exception
      */
-    public function syncQuotationItems(Quotation $quotation, array $quotationItems): void
+    public function syncQuotationItems(Quotation $quotation, array $quotationItems): array
     {
         try {
+            $savedItems = [];
             $keptItemIds = array_filter(array_column($quotationItems, 'id'));
 
             QuotationItem::where('quotation_id', '=', $quotation->id)
                 ->whereNotIn('id', $keptItemIds)
                 ->delete();
 
-            foreach ($quotationItems as $quotationItemData) {
+            foreach ($quotationItems as $key => $quotationItemData) {
                 $quotationItem = empty($quotationItemData['id'])
                     ? new QuotationItem(['quotation_id' => $quotation->id])
                     : QuotationItem::where('quotation_id', '=', $quotation->id)->findOrFail($quotationItemData['id']);
@@ -324,6 +327,7 @@ class QuotationRepository
                 $quotationItem->price_type = $quotationItemData['price_type'];
                 $quotationItem->unit_price = $quotationItemData['unit_price'];
                 $quotationItem->quantity = $quotationItemData['quantity'];
+                $quotationItem->customization_total = $quotationItemData['customization_total'] ?? 0;
                 $quotationItem->discount_type = $quotationItemData['discount_type'];
                 $quotationItem->discount_value = $quotationItemData['discount_value'];
                 $quotationItem->discount = $quotationItemData['discount'];
@@ -331,7 +335,11 @@ class QuotationRepository
                 $quotationItem->remarks = $quotationItemData['remarks'] ?? null;
                 $quotationItem->position = $quotationItemData['position'];
                 $quotationItem->save();
+
+                $savedItems[$key] = $quotationItem;
             }
+
+            return $savedItems;
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(

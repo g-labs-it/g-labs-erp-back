@@ -304,7 +304,10 @@ class OrderRepository
     public function itemsFor(int $orderId): Collection
     {
         try {
-            return OrderItem::where('order_id', '=', $orderId)->orderBy('position')->get();
+            return OrderItem::with('customizations')
+                ->where('order_id', '=', $orderId)
+                ->orderBy('position')
+                ->get();
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(
@@ -319,23 +322,25 @@ class OrderRepository
     /**
      *
      * Summary: Make the order's items match the given list: items with an id are updated,
-     * the rest are created, and items left out are removed
+     * the rest are created, and items left out are removed. Returns the saved items under the
+     * same keys as the list
      *
      * @param Order $order
      * @param array $orderItems
-     * @return void
+     * @return array<int, OrderItem>
      * @throws Exception
      */
-    public function syncOrderItems(Order $order, array $orderItems): void
+    public function syncOrderItems(Order $order, array $orderItems): array
     {
         try {
+            $savedItems = [];
             $keptItemIds = array_filter(array_column($orderItems, 'id'));
 
             OrderItem::where('order_id', '=', $order->id)
                 ->whereNotIn('id', $keptItemIds)
                 ->delete();
 
-            foreach ($orderItems as $orderItemData) {
+            foreach ($orderItems as $key => $orderItemData) {
                 $orderItem = empty($orderItemData['id'])
                     ? new OrderItem(['order_id' => $order->id])
                     : OrderItem::where('order_id', '=', $order->id)->findOrFail($orderItemData['id']);
@@ -347,6 +352,7 @@ class OrderRepository
                 $orderItem->price_type = $orderItemData['price_type'];
                 $orderItem->unit_price = $orderItemData['unit_price'];
                 $orderItem->quantity = $orderItemData['quantity'];
+                $orderItem->customization_total = $orderItemData['customization_total'] ?? 0;
                 $orderItem->discount_type = $orderItemData['discount_type'];
                 $orderItem->discount_value = $orderItemData['discount_value'];
                 $orderItem->discount = $orderItemData['discount'];
@@ -354,7 +360,11 @@ class OrderRepository
                 $orderItem->remarks = $orderItemData['remarks'] ?? null;
                 $orderItem->position = $orderItemData['position'];
                 $orderItem->save();
+
+                $savedItems[$key] = $orderItem;
             }
+
+            return $savedItems;
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(

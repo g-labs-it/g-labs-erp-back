@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'quotation_id',
@@ -18,6 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'price_type',
     'unit_price',
     'quantity',
+    'customization_total',
     'discount_type',
     'discount_value',
     'discount',
@@ -41,6 +43,7 @@ class QuotationItem extends Model
             'price_type' => 'integer',
             'unit_price' => 'decimal:2',
             'quantity' => 'decimal:3',
+            'customization_total' => 'decimal:2',
             'discount_type' => 'integer',
             'discount_value' => 'decimal:2',
             'discount' => 'decimal:2',
@@ -80,5 +83,16 @@ class QuotationItem extends Model
     public function productVariant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class)->withTrashed();
+    }
+
+    /**
+     *
+     * Summary: Get the customizations (printing, extras) on this line
+     *
+     * @return HasMany
+     */
+    public function customizations(): HasMany
+    {
+        return $this->hasMany(QuotationItemCustomization::class)->orderBy('position');
     }
 }

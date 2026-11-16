@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Quotation;
 
+use App\Constants\CustomizationConstant;
 use App\Constants\OrderConstant;
 use App\Helpers\PhoneNumberHelper;
 use App\Http\Requests\BaseRequest;
@@ -78,6 +79,10 @@ class StoreQuotationRequest extends BaseRequest
             ],
             'quotation_items.*.discount_value' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'quotation_items.*.remarks' => ['nullable', 'string', 'max:1000'],
+            'quotation_items.*.customizations' => ['nullable', 'array', 'max:' . CustomizationConstant::MAX_PER_ITEM],
+            'quotation_items.*.customizations.*.customization_id' => ['required', 'integer'],
+            'quotation_items.*.customizations.*.details' => ['nullable', 'string', 'max:255'],
+            'quotation_items.*.customizations.*.unit_price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'customer_id' => [
                 'exclude_with:customer',
                 'required',
@@ -115,6 +120,8 @@ class StoreQuotationRequest extends BaseRequest
             'quotation_items.required' => 'Add at least one item.',
             'quotation_items.*.product_variant_id.distinct' => 'This item is already on the quotation.',
             'quotation_items.*.quantity.gt' => 'The quantity must be more than zero.',
+            'quotation_items.*.customizations.max' => 'A line can have at most ' . CustomizationConstant::MAX_PER_ITEM . ' customizations.',
+            'quotation_items.*.customizations.*.customization_id.required' => 'Select a customization.',
             'customer_id.required' => 'Select or add a customer.',
             'customer.name.required_with' => 'The customer name is required.',
             'customer.phone.required_with' => 'The customer phone number is required.',

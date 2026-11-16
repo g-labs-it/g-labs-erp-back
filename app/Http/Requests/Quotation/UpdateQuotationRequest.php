@@ -16,6 +16,7 @@ class UpdateQuotationRequest extends StoreQuotationRequest
     {
         return array_merge(parent::rules(), [
             'quotation_items.*.id' => ['nullable', 'integer', 'distinct'],
+            'quotation_items.*.customizations.*.id' => ['nullable', 'integer'],
         ]);
     }
 }
