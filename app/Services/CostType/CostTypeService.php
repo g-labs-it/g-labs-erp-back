@@ -3,6 +3,7 @@
 namespace App\Services\CostType;
 
 use App\Constants\CostTypeConstant;
+use App\Constants\ProductionOrderConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\CostType;
@@ -178,8 +179,9 @@ class CostTypeService
 
     /**
      *
-     * Summary: Every cost line must use one of the tenant's cost types that hasn't been deleted (an
-     * inactive one can still be used). Errors are reported on <field>.<index>.cost_type_id
+     * Summary: Every step must use one of the tenant's cost types (step types) that hasn't been
+     * deleted (an inactive one can still be used), and a salaried step can't be given to a supplier.
+     * Errors are reported on <field>.<index>.cost_type_id / .type
      *
      * @param int $tenantId
      * @param array $costLines
@@ -208,6 +210,14 @@ class CostTypeService
             if ($costType->trashed()) {
                 throw ValidationException::withMessages([
                     $field . '.' . $index . '.cost_type_id' => $costType->name . ' has been deleted. Remove it.',
+                ]);
+            }
+
+            if (!empty($costLineData['supplier_id'])
+                && (int)($costLineData['type'] ?? 0) === ProductionOrderConstant::COST_SALARY) {
+                throw ValidationException::withMessages([
+                    $field . '.' . $index . '.type' => 'Salary is only for in-house steps. Choose per unit or per batch '
+                        . 'for a supplier.',
                 ]);
             }
         }

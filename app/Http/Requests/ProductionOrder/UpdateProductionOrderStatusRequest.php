@@ -19,6 +19,7 @@ class UpdateProductionOrderStatusRequest extends BaseRequest
     {
         return [
             'status' => ['required', 'integer', Rule::in(array_keys(ProductionOrderConstant::STATUSES))],
+            'receive_remaining' => ['nullable', 'boolean'],
         ];
     }
 }

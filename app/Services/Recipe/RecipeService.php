@@ -2,6 +2,7 @@
 
 namespace App\Services\Recipe;
 
+use App\Constants\ProductionOrderConstant;
 use App\Constants\RecipeConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
@@ -10,6 +11,7 @@ use App\Repositories\ProductVariant\ProductVariantRepository;
 use App\Repositories\RawMaterial\RawMaterialRepository;
 use App\Repositories\Recipe\RecipeRepository;
 use App\Services\CostType\CostTypeService;
+use App\Services\Supplier\SupplierService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -24,20 +26,24 @@ class RecipeService
     protected ProductVariantRepository $productVariantRepository;
     protected RawMaterialRepository $rawMaterialRepository;
     protected CostTypeService $costTypeService;
+    protected SupplierService $supplierService;
 
     /**
      * @param RecipeRepository $recipeRepository
      * @param ProductVariantRepository $productVariantRepository
      * @param RawMaterialRepository $rawMaterialRepository
      * @param CostTypeService $costTypeService
+     * @param SupplierService $supplierService
      */
     public function __construct(
         RecipeRepository         $recipeRepository,
         ProductVariantRepository $productVariantRepository,
         RawMaterialRepository    $rawMaterialRepository,
-        CostTypeService          $costTypeService
+        CostTypeService          $costTypeService,
+        SupplierService          $supplierService
     )
     {
+        $this->supplierService = $supplierService;
         $this->costTypeService = $costTypeService;
         $this->recipeRepository = $recipeRepository;
         $this->productVariantRepository = $productVariantRepository;
@@ -120,10 +126,19 @@ class RecipeService
                 tenantId: $tenantId,
                 recipeItems: $recipeData['recipe_items']
             );
+            $this->ensureDistinctCosts($recipeData['recipe_costs'] ?? []);
+
             $this->costTypeService->ensureUsable(
                 tenantId: $tenantId,
                 costLines: $recipeData['recipe_costs'] ?? [],
                 field: 'recipe_costs'
+            );
+
+            $this->supplierService->ensureStepSuppliers(
+                tenantId: $tenantId,
+                costLines: $recipeData['recipe_costs'] ?? [],
+                field: 'recipe_costs',
+                currentSupplierIds: []
             );
 
             $recipeData['tenant_id'] = $tenantId;
@@ -183,10 +198,19 @@ class RecipeService
                 tenantId: $tenantId,
                 recipeItems: $recipeData['recipe_items']
             );
+            $this->ensureDistinctCosts($recipeData['recipe_costs'] ?? []);
+
             $this->costTypeService->ensureUsable(
                 tenantId: $tenantId,
                 costLines: $recipeData['recipe_costs'] ?? [],
                 field: 'recipe_costs'
+            );
+
+            $this->supplierService->ensureStepSuppliers(
+                tenantId: $tenantId,
+                costLines: $recipeData['recipe_costs'] ?? [],
+                field: 'recipe_costs',
+                currentSupplierIds: $recipe->costs()->pluck('supplier_id')->filter()->unique()->values()->all()
             );
 
             $recipeData['updated_by'] = Auth::id() ?? null;
@@ -305,6 +329,33 @@ class RecipeService
                         . ' has been deleted. Remove it from the recipe.',
                 ]);
             }
+        }
+    }
+
+    /**
+     *
+     * Summary: A cost type may be on a recipe once per unit and once for the batch (e.g. printing
+     * per unit and a printing setup charge), not twice the same way
+     *
+     * @param array $recipeCosts
+     * @return void
+     * @throws ValidationException
+     */
+    private function ensureDistinctCosts(array $recipeCosts): void
+    {
+        $seen = [];
+
+        foreach (array_values($recipeCosts) as $index => $recipeCostData) {
+            $key = (int)$recipeCostData['cost_type_id'] . '-'
+                . (int)($recipeCostData['type'] ?? ProductionOrderConstant::COST_PER_UNIT);
+
+            if (isset($seen[$key])) {
+                throw ValidationException::withMessages([
+                    'recipe_costs.' . $index . '.cost_type_id' => 'This cost is already on the recipe.',
+                ]);
+            }
+
+            $seen[$key] = true;
         }
     }
 }

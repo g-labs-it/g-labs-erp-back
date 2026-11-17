@@ -132,7 +132,7 @@ class OrderService
                 ]),
                 'items.productVariant.product:id,unit,is_manufacturable',
                 'items.customizations',
-                'productionOrders:id,order_id,code,product_variant_id,status,quantity,completed_at',
+                'productionOrders:id,order_id,code,product_variant_id,status,quantity,received_quantity,completed_at',
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
                 'invoice:id,order_id,code',

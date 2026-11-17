@@ -20,11 +20,15 @@ use Spatie\Activitylog\Support\LogOptions;
     'order_id',
     'status',
     'quantity',
+    'received_quantity',
     'planned_date',
     'material_cost',
+    'returned_material_cost',
     'other_cost',
     'total_cost',
     'unit_cost',
+    'received_cost',
+    'loss_cost',
     'started_at',
     'completed_at',
     'remarks',
@@ -49,11 +53,15 @@ class ProductionOrder extends Model
             'order_id' => 'integer',
             'status' => 'integer',
             'quantity' => 'decimal:3',
+            'received_quantity' => 'decimal:3',
             'planned_date' => 'date:Y-m-d',
             'material_cost' => 'decimal:2',
+            'returned_material_cost' => 'decimal:2',
             'other_cost' => 'decimal:2',
             'total_cost' => 'decimal:2',
             'unit_cost' => 'decimal:4',
+            'received_cost' => 'decimal:2',
+            'loss_cost' => 'decimal:2',
             'started_at' => 'datetime',
             'completed_at' => 'datetime',
         ];
@@ -134,6 +142,28 @@ class ProductionOrder extends Model
 
     /**
      *
+     * Summary: Get the receipts of finished products, oldest first
+     *
+     * @return HasMany
+     */
+    public function receipts(): HasMany
+    {
+        return $this->hasMany(ProductionReceipt::class)->orderBy('id');
+    }
+
+    /**
+     *
+     * Summary: Get the unused raw materials returned, oldest first
+     *
+     * @return HasMany
+     */
+    public function materialReturns(): HasMany
+    {
+        return $this->hasMany(ProductionMaterialReturn::class)->orderBy('id');
+    }
+
+    /**
+     *
      * Summary: Get the raw materials this batch uses, in display order
      *
      * @return HasMany
@@ -152,6 +182,17 @@ class ProductionOrder extends Model
     public function costs(): HasMany
     {
         return $this->hasMany(ProductionOrderCost::class)->orderBy('position');
+    }
+
+    /**
+     *
+     * Summary: Get the one-off costs of this batch besides its steps, in display order
+     *
+     * @return HasMany
+     */
+    public function extraCosts(): HasMany
+    {
+        return $this->hasMany(ProductionOrderExtraCost::class)->orderBy('position');
     }
 
     /**

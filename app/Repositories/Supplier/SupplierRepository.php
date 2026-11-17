@@ -2,7 +2,9 @@
 
 namespace App\Repositories\Supplier;
 
+use App\Constants\ProductionOrderConstant;
 use App\Constants\PurchaseConstant;
+use App\Constants\SupplierBillConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\PhoneNumberHelper;
 use App\Models\Supplier;
@@ -16,7 +18,8 @@ class SupplierRepository
     /**
      *
      * Summary: Retrieve all suppliers with pagination, each with what is still owed to it
-     * (balance_due: total less payments of its received purchases)
+     * (balance_due: total less payments of its received purchases and of its active supplier bills),
+     * and unbilled_amount: what its production steps marked done are owed but not billed yet
      *
      * @param array|null $search
      * @param int|null $perPage
@@ -32,7 +35,16 @@ class SupplierRepository
             ])->withSum([
                 'purchases as balance_due' => fn($purchaseQuery) => $purchaseQuery
                     ->where('status', '=', PurchaseConstant::STATUS_RECEIVED),
-            ], DB::raw('total - paid_amount'))->orderBy('id', 'DESC');
+            ], DB::raw('total - paid_amount'))->withSum([
+                'supplierBills as bills_due' => fn($billQuery) => $billQuery
+                    ->where('status', '=', SupplierBillConstant::STATUS_ACTIVE),
+            ], DB::raw('total - paid_amount'))->withSum([
+                'productionOrderCosts as unbilled_amount' => fn($costQuery) => $costQuery
+                    ->whereNotNull('done_date')
+                    ->whereNull('supplier_bill_id')
+                    ->whereHas('productionOrder', fn($productionOrderQuery) => $productionOrderQuery
+                        ->whereIn('status', ProductionOrderConstant::BILLABLE_STATUSES)),
+            ], 'owed_amount')->orderBy('id', 'DESC');
 
             if ($search) {
                 foreach ($search as $filterKey => $filterValue) {
@@ -72,11 +84,15 @@ class SupplierRepository
                 }
             }
 
-            if ($perPage === null) {
-                return $query->get();
-            }
+            $suppliers = $perPage === null ? $query->get() : $query->paginate($perPage);
 
-            return $query->paginate($perPage);
+            ($perPage === null ? $suppliers : $suppliers->getCollection())->each(function (Supplier $supplier) {
+                $supplier->balance_due = round((float)$supplier->balance_due + (float)$supplier->bills_due, 2);
+                $supplier->unbilled_amount = round((float)$supplier->unbilled_amount, 2);
+                unset($supplier->bills_due);
+            });
+
+            return $suppliers;
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(

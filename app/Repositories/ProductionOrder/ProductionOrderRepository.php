@@ -6,7 +6,10 @@ use App\Helpers\ApiExceptionHelper;
 use App\Constants\ProductionOrderConstant;
 use App\Models\ProductionOrder;
 use App\Models\ProductionOrderCost;
+use App\Models\ProductionOrderExtraCost;
+use App\Models\ProductionMaterialReturn;
 use App\Models\ProductionOrderItem;
+use App\Models\ProductionReceipt;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -30,6 +33,8 @@ class ProductionOrderRepository
                 'productVariant.product:id,code,name,unit,deleted_at',
                 'order:id,code,customer_id,status,deleted_at',
                 'order.customer:id,code,name',
+                'costs:id,production_order_id,supplier_id',
+                'costs.supplier:id,code,name,deleted_at',
                 'createdBy:id,name',
             ])->withCount([
                 'items',
@@ -58,6 +63,16 @@ class ProductionOrderRepository
                             $query->where('order_id', '=', $filterValue);
                             break;
 
+                        case 'method':
+                            (int)$filterValue === ProductionOrderConstant::METHOD_OUTSOURCED
+                                ? $query->whereHas('costs', fn($costQuery) => $costQuery->whereNotNull('supplier_id'))
+                                : $query->whereDoesntHave('costs', fn($costQuery) => $costQuery->whereNotNull('supplier_id'));
+                            break;
+
+                        case 'supplier_id':
+                            $query->whereHas('costs', fn($costQuery) => $costQuery->where('supplier_id', '=', $filterValue));
+                            break;
+
                         case 'date_from':
                             $query->whereDate('planned_date', '>=', $filterValue);
                             break;
@@ -82,6 +97,13 @@ class ProductionOrderRepository
                                     })
                                     ->orWhereHas('order', function ($orderQuery) use ($filterValue) {
                                         $orderQuery->withTrashed()->where('code', 'LIKE', '%' . $filterValue . '%');
+                                    })
+                                    ->orWhereHas('costs.supplier', function ($supplierQuery) use ($filterValue) {
+                                        $supplierQuery->withTrashed()
+                                            ->where(function ($supplierWhere) use ($filterValue) {
+                                                $supplierWhere->where('code', 'LIKE', '%' . $filterValue . '%')
+                                                    ->orWhere('name', 'LIKE', '%' . $filterValue . '%');
+                                            });
                                     });
                             });
                             break;
@@ -182,16 +204,24 @@ class ProductionOrderRepository
                 $productionOrderData['order_id'];
             if (isset($productionOrderData['status'])) $productionOrder->status = $productionOrderData['status'];
             if (isset($productionOrderData['quantity'])) $productionOrder->quantity = $productionOrderData['quantity'];
+            if (isset($productionOrderData['received_quantity'])) $productionOrder->received_quantity =
+                $productionOrderData['received_quantity'];
             if (array_key_exists('planned_date', $productionOrderData)) $productionOrder->planned_date =
                 $productionOrderData['planned_date'];
             if (isset($productionOrderData['other_cost'])) $productionOrder->other_cost =
                 $productionOrderData['other_cost'];
             if (array_key_exists('material_cost', $productionOrderData)) $productionOrder->material_cost =
                 $productionOrderData['material_cost'];
+            if (isset($productionOrderData['returned_material_cost'])) $productionOrder->returned_material_cost =
+                $productionOrderData['returned_material_cost'];
             if (array_key_exists('total_cost', $productionOrderData)) $productionOrder->total_cost =
                 $productionOrderData['total_cost'];
             if (array_key_exists('unit_cost', $productionOrderData)) $productionOrder->unit_cost =
                 $productionOrderData['unit_cost'];
+            if (isset($productionOrderData['received_cost'])) $productionOrder->received_cost =
+                $productionOrderData['received_cost'];
+            if (array_key_exists('loss_cost', $productionOrderData)) $productionOrder->loss_cost =
+                $productionOrderData['loss_cost'];
             if (array_key_exists('started_at', $productionOrderData)) $productionOrder->started_at =
                 $productionOrderData['started_at'];
             if (array_key_exists('completed_at', $productionOrderData)) $productionOrder->completed_at =
@@ -367,11 +397,14 @@ class ProductionOrderRepository
 
             foreach (array_values($productionCosts) as $index => $productionCostData) {
                 $isPerUnit = (int)$productionCostData['type'] === ProductionOrderConstant::COST_PER_UNIT;
-                $amount = round((float)$productionCostData['amount'], 2);
+                $amount = (int)$productionCostData['type'] === ProductionOrderConstant::COST_SALARY
+                    ? 0.0
+                    : round((float)$productionCostData['amount'], 2);
 
                 $productionOrderCost = new ProductionOrderCost();
                 $productionOrderCost->production_order_id = $productionOrder->id;
                 $productionOrderCost->cost_type_id = $productionCostData['cost_type_id'];
+                $productionOrderCost->supplier_id = $productionCostData['supplier_id'] ?? null;
                 $productionOrderCost->type = (int)$productionCostData['type'];
                 $productionOrderCost->description = $productionCostData['description'] ?? null;
                 $productionOrderCost->unit_amount = $isPerUnit ? $amount : null;
@@ -417,6 +450,317 @@ class ProductionOrderRepository
             ApiExceptionHelper::throw(
                 exception: $exception,
                 message: 'An error occurred while counting production orders of an order-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Store a delivery of finished products (or a finished in-house batch)
+     *
+     * @param array $productionReceiptData
+     * @return ProductionReceipt
+     * @throws Exception
+     */
+    public function storeReceipt(array $productionReceiptData): ProductionReceipt
+    {
+        try {
+            $productionReceipt = new ProductionReceipt();
+            $productionReceipt->tenant_id = $productionReceiptData['tenant_id'];
+            $productionReceipt->production_order_id = $productionReceiptData['production_order_id'];
+            $productionReceipt->quantity = $productionReceiptData['quantity'];
+            $productionReceipt->unit_cost = $productionReceiptData['unit_cost'];
+            $productionReceipt->total_cost = $productionReceiptData['total_cost'];
+            $productionReceipt->received_date = $productionReceiptData['received_date'];
+            $productionReceipt->reference = $productionReceiptData['reference'] ?? null;
+            $productionReceipt->remarks = $productionReceiptData['remarks'] ?? null;
+            $productionReceipt->created_by = $productionReceiptData['created_by'];
+            $productionReceipt->save();
+
+            return $productionReceipt;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while creating a production receipt-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve a receipt of a production order by ID
+     *
+     * @param int $productionOrderId
+     * @param int $productionReceiptId
+     * @return ProductionReceipt
+     * @throws Exception
+     */
+    public function showReceipt(int $productionOrderId, int $productionReceiptId): ProductionReceipt
+    {
+        try {
+            return ProductionReceipt::where('production_order_id', '=', $productionOrderId)
+                ->findOrFail($productionReceiptId);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching a production receipt-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve all receipts of a production order, oldest first
+     *
+     * @param int $productionOrderId
+     * @return Collection
+     * @throws Exception
+     */
+    public function receiptsFor(int $productionOrderId): Collection
+    {
+        try {
+            return ProductionReceipt::where('production_order_id', '=', $productionOrderId)
+                ->orderBy('id')
+                ->get();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching production receipts-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Delete a production receipt
+     *
+     * @param ProductionReceipt $productionReceipt
+     * @return bool
+     * @throws Exception
+     */
+    public function destroyReceipt(ProductionReceipt $productionReceipt): bool
+    {
+        try {
+            return (bool)$productionReceipt->delete();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while deleting the production receipt-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Store a return of an unused raw material
+     *
+     * @param array $productionMaterialReturnData
+     * @return ProductionMaterialReturn
+     * @throws Exception
+     */
+    public function storeMaterialReturn(array $productionMaterialReturnData): ProductionMaterialReturn
+    {
+        try {
+            $productionMaterialReturn = new ProductionMaterialReturn();
+            $productionMaterialReturn->tenant_id = $productionMaterialReturnData['tenant_id'];
+            $productionMaterialReturn->production_order_id = $productionMaterialReturnData['production_order_id'];
+            $productionMaterialReturn->production_order_item_id =
+                $productionMaterialReturnData['production_order_item_id'];
+            $productionMaterialReturn->raw_material_id = $productionMaterialReturnData['raw_material_id'];
+            $productionMaterialReturn->quantity = $productionMaterialReturnData['quantity'];
+            $productionMaterialReturn->unit_cost = $productionMaterialReturnData['unit_cost'];
+            $productionMaterialReturn->total_cost = $productionMaterialReturnData['total_cost'];
+            $productionMaterialReturn->returned_date = $productionMaterialReturnData['returned_date'];
+            $productionMaterialReturn->remarks = $productionMaterialReturnData['remarks'] ?? null;
+            $productionMaterialReturn->created_by = $productionMaterialReturnData['created_by'];
+            $productionMaterialReturn->save();
+
+            return $productionMaterialReturn;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while creating a production material return-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Set how much of a raw material line has been returned unused
+     *
+     * @param ProductionOrderItem $productionOrderItem
+     * @param float $returnedQuantity
+     * @return ProductionOrderItem
+     * @throws Exception
+     */
+    public function updateItemReturnedQuantity(
+        ProductionOrderItem $productionOrderItem,
+        float               $returnedQuantity
+    ): ProductionOrderItem
+    {
+        try {
+            $productionOrderItem->returned_quantity = round($returnedQuantity, 3);
+            $productionOrderItem->save();
+
+            return $productionOrderItem;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while updating the production order item-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve all cost lines of a production order
+     *
+     * @param int $productionOrderId
+     * @return Collection
+     * @throws Exception
+     */
+    public function costsFor(int $productionOrderId): Collection
+    {
+        try {
+            return ProductionOrderCost::where('production_order_id', '=', $productionOrderId)
+                ->orderBy('position')
+                ->get();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching production order costs-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve a cost line of a production order by ID
+     *
+     * @param int $productionOrderId
+     * @param int $productionOrderCostId
+     * @return ProductionOrderCost
+     * @throws Exception
+     */
+    public function showCost(int $productionOrderId, int $productionOrderCostId): ProductionOrderCost
+    {
+        try {
+            return ProductionOrderCost::where('production_order_id', '=', $productionOrderId)
+                ->findOrFail($productionOrderCostId);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching a production order cost-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Mark a step done (how many, when, and what a supplier is owed), or
+     * not done again when the values are null
+     *
+     * @param ProductionOrderCost $productionOrderCost
+     * @param array $stepData
+     * @return ProductionOrderCost
+     * @throws Exception
+     */
+    public function updateCostDone(ProductionOrderCost $productionOrderCost, array $stepData): ProductionOrderCost
+    {
+        try {
+            $productionOrderCost->done_quantity = $stepData['done_quantity'] ?? null;
+            $productionOrderCost->done_date = $stepData['done_date'] ?? null;
+            $productionOrderCost->owed_amount = $stepData['owed_amount'] ?? null;
+            $productionOrderCost->save();
+
+            return $productionOrderCost;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while updating the production order cost-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Replace a production order's extra costs (one-off costs besides its steps)
+     *
+     * @param ProductionOrder $productionOrder
+     * @param array $extraCosts
+     * @return void
+     * @throws Exception
+     */
+    public function replaceExtraCosts(ProductionOrder $productionOrder, array $extraCosts): void
+    {
+        try {
+            ProductionOrderExtraCost::where('production_order_id', '=', $productionOrder->id)->delete();
+
+            foreach (array_values($extraCosts) as $index => $extraCostData) {
+                $extraCost = new ProductionOrderExtraCost();
+                $extraCost->production_order_id = $productionOrder->id;
+                $extraCost->description = trim($extraCostData['description']);
+                $extraCost->amount = round((float)$extraCostData['amount'], 2);
+                $extraCost->position = $index;
+                $extraCost->save();
+            }
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while saving production order extra costs-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: What a production order's extra costs add up to
+     *
+     * @param int $productionOrderId
+     * @return float
+     * @throws Exception
+     */
+    public function extraCostsTotal(int $productionOrderId): float
+    {
+        try {
+            return round((float)ProductionOrderExtraCost::where('production_order_id', '=', $productionOrderId)->sum('amount'), 2);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while totalling production order extra costs-(repository): '
             );
 
             throw $exception;
