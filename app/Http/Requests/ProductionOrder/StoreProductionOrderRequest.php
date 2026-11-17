@@ -46,6 +46,7 @@ class StoreProductionOrderRequest extends BaseRequest
             'production_items.*.quantity' => ['required', 'numeric', 'gt:0', 'max:9999999'],
             'production_costs' => ['nullable', 'array', 'max:' . CostTypeConstant::MAX_PRODUCTION_COSTS],
             'production_costs.*.cost_type_id' => ['required', 'integer'],
+            'production_costs.*.supplier_id' => ['nullable', 'integer'],
             'production_costs.*.type' => [
                 'required',
                 'integer',
@@ -53,6 +54,9 @@ class StoreProductionOrderRequest extends BaseRequest
             ],
             'production_costs.*.description' => ['nullable', 'string', 'max:255'],
             'production_costs.*.amount' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'production_extras' => ['nullable', 'array', 'max:' . ProductionOrderConstant::MAX_EXTRA_COSTS],
+            'production_extras.*.description' => ['required', 'string', 'max:255'],
+            'production_extras.*.amount' => ['required', 'numeric', 'min:0', 'max:9999999999'],
         ];
     }
 

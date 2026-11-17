@@ -112,6 +112,14 @@ class RolePermissionSeeder extends Seeder
             'update production order status',
             'delete production order',
 
+            // Supplier Bill (bills for suppliers' production steps)
+            'view supplier bill',
+            'create supplier bill',
+            'edit supplier bill',
+            'delete supplier bill',
+            'create supplier bill payment',
+            'delete supplier bill payment',
+
             // Supplier
             'view supplier',
             'create supplier',
@@ -184,6 +192,14 @@ class RolePermissionSeeder extends Seeder
             'edit production order',
             'update production order status',
             'delete production order',
+
+            // Supplier Bill (bills for suppliers' production steps)
+            'view supplier bill',
+            'create supplier bill',
+            'edit supplier bill',
+            'delete supplier bill',
+            'create supplier bill payment',
+            'delete supplier bill payment',
             'view cost type',
             'create cost type',
             'edit cost type',
@@ -248,6 +264,10 @@ class RolePermissionSeeder extends Seeder
             'create production order',
             'edit production order',
             'update production order status',
+            'view supplier bill',
+            'create supplier bill',
+            'edit supplier bill',
+            'create supplier bill payment',
             'view cost type',
             'create cost type',
             'edit cost type',

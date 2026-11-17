@@ -30,6 +30,8 @@ use App\Http\Controllers\V1\Recipe\RecipeController;
 use App\Http\Controllers\V1\ProductionOrder\ProductionOrderController;
 use App\Http\Controllers\V1\CostType\CostTypeController;
 use App\Http\Controllers\V1\Customization\CustomizationController;
+use App\Http\Controllers\V1\SupplierBill\SupplierBillController;
+use App\Http\Controllers\V1\SupplierBillPayment\SupplierBillPaymentController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -214,6 +216,11 @@ Route::prefix('v1')->group(function () {
         Route::put('{productionOrderId}', [ProductionOrderController::class, 'update']);
         Route::put('{productionOrderId}/status', [ProductionOrderController::class, 'updateStatus']);
         Route::delete('{productionOrderId}', [ProductionOrderController::class, 'destroy']);
+        Route::post('{productionOrderId}/receipts', [ProductionOrderController::class, 'receive']);
+        Route::delete('{productionOrderId}/receipts/{productionReceiptId}', [ProductionOrderController::class, 'destroyReceipt']);
+        Route::post('{productionOrderId}/material-returns', [ProductionOrderController::class, 'returnMaterials']);
+        Route::post('{productionOrderId}/steps/{productionOrderCostId}/done', [ProductionOrderController::class, 'markStepDone']);
+        Route::delete('{productionOrderId}/steps/{productionOrderCostId}/done', [ProductionOrderController::class, 'undoStepDone']);
     });
 
     Route::prefix('cost-types')->middleware('auth:sanctum')->group(function () {
@@ -230,5 +237,18 @@ Route::prefix('v1')->group(function () {
         Route::post('/', [CustomizationController::class, 'store']);
         Route::put('{customizationId}', [CustomizationController::class, 'update']);
         Route::delete('{customizationId}', [CustomizationController::class, 'destroy']);
+    });
+
+    Route::prefix('supplier-bills')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [SupplierBillController::class, 'index']);
+        Route::get('unbilled', [SupplierBillController::class, 'unbilled']);
+        Route::get('{supplierBillId}', [SupplierBillController::class, 'show']);
+        Route::get('{supplierBillId}/pdf', [SupplierBillController::class, 'pdf']);
+        Route::post('/', [SupplierBillController::class, 'store']);
+        Route::put('{supplierBillId}', [SupplierBillController::class, 'update']);
+        Route::put('{supplierBillId}/cancel', [SupplierBillController::class, 'cancel']);
+        Route::delete('{supplierBillId}', [SupplierBillController::class, 'destroy']);
+        Route::post('{supplierBillId}/payments', [SupplierBillPaymentController::class, 'store']);
+        Route::delete('{supplierBillId}/payments/{supplierBillPaymentId}', [SupplierBillPaymentController::class, 'destroy']);
     });
 });

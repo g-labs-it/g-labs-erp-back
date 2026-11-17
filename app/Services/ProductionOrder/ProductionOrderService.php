@@ -5,10 +5,12 @@ namespace App\Services\ProductionOrder;
 use App\Constants\OrderConstant;
 use App\Constants\ProductionOrderConstant;
 use App\Constants\RawMaterialMovementConstant;
+use App\Constants\TenantSettingConstant;
 use App\Constants\StockMovementConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\ProductionOrder;
+use App\Models\ProductionOrderCost;
 use App\Models\ProductionOrderItem;
 use App\Repositories\Order\OrderRepository;
 use App\Repositories\ProductionOrder\ProductionOrderRepository;
@@ -18,6 +20,7 @@ use App\Services\CostType\CostTypeService;
 use App\Services\Order\OrderService;
 use App\Services\RawMaterialMovement\RawMaterialMovementService;
 use App\Services\StockMovement\StockMovementService;
+use App\Services\Supplier\SupplierService;
 use Exception;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
@@ -37,6 +40,7 @@ class ProductionOrderService
     protected RawMaterialMovementService $rawMaterialMovementService;
     protected CostTypeService $costTypeService;
     protected OrderService $orderService;
+    protected SupplierService $supplierService;
 
     /**
      * @param ProductionOrderRepository $productionOrderRepository
@@ -47,6 +51,7 @@ class ProductionOrderService
      * @param RawMaterialMovementService $rawMaterialMovementService
      * @param CostTypeService $costTypeService
      * @param OrderService $orderService
+     * @param SupplierService $supplierService
      */
     public function __construct(
         ProductionOrderRepository  $productionOrderRepository,
@@ -56,9 +61,11 @@ class ProductionOrderService
         StockMovementService       $stockMovementService,
         RawMaterialMovementService $rawMaterialMovementService,
         CostTypeService            $costTypeService,
-        OrderService               $orderService
+        OrderService               $orderService,
+        SupplierService            $supplierService
     )
     {
+        $this->supplierService = $supplierService;
         $this->orderService = $orderService;
         $this->costTypeService = $costTypeService;
         $this->productionOrderRepository = $productionOrderRepository;
@@ -98,8 +105,7 @@ class ProductionOrderService
 
     /**
      *
-     * Summary: Retrieve a specific production order by ID, with its product, customer order and
-     * raw materials
+     * Summary: Retrieve a specific production order by ID
      *
      * @param int $productionOrderId
      * @return ProductionOrder
@@ -120,9 +126,17 @@ class ProductionOrderService
                 'order.customer:id,code,name',
                 'items.rawMaterial:id,code,name,unit,stock_quantity,average_cost,is_active,deleted_at',
                 'costs.costType:id,name,is_active,deleted_at',
+                'costs.supplier:id,code,name,phone,is_active,deleted_at',
+                'costs.supplierBill:id,code,status,payment_status',
+                'extraCosts',
+                'receipts.createdBy:id,name',
+                'materialReturns.rawMaterial:id,code,name,unit,deleted_at',
+                'materialReturns.createdBy:id,name',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ]);
+
+            $productionOrder->setAttribute('supplier_summary', $this->supplierSummary($productionOrder));
 
             return $productionOrder;
 
@@ -138,8 +152,7 @@ class ProductionOrderService
 
     /**
      *
-     * Summary: Store a new production order as a draft, in progress (raw materials taken out of
-     * stock) or completed at once (finished products added to stock too)
+     * Summary: Store a new production order
      *
      * @param array $productionOrderData
      * @return ProductionOrder
@@ -169,6 +182,13 @@ class ProductionOrderService
                 field: 'production_costs'
             );
 
+            $this->supplierService->ensureStepSuppliers(
+                tenantId: $tenantId,
+                costLines: $productionOrderData['production_costs'] ?? [],
+                field: 'production_costs',
+                currentSupplierIds: []
+            );
+
             if (!empty($productionOrderData['order_id'])) {
                 $this->ensureLinkableOrder(
                     tenantId: $tenantId,
@@ -181,6 +201,7 @@ class ProductionOrderService
             $productionOrderData['quantity'] = round((float)$productionOrderData['quantity'], 3);
             $productionOrderData['other_cost'] = $this->otherCost(
                 productionCosts: $productionOrderData['production_costs'] ?? [],
+                extraCosts: $productionOrderData['production_extras'] ?? [],
                 quantity: $productionOrderData['quantity']
             );
             $productionOrderData['created_by'] = Auth::id() ?? null;
@@ -189,6 +210,7 @@ class ProductionOrderService
 
             $this->productionOrderRepository->replaceItems($productionOrder, $productionOrderData['production_items']);
             $this->productionOrderRepository->replaceCosts($productionOrder, $productionOrderData['production_costs'] ?? []);
+            $this->productionOrderRepository->replaceExtraCosts($productionOrder, $productionOrderData['production_extras'] ?? []);
 
             if ($status !== ProductionOrderConstant::STATUS_DRAFT) {
                 $productionOrder = $this->moveToStatus(
@@ -255,6 +277,14 @@ class ProductionOrderService
                 field: 'production_costs'
             );
 
+            $this->supplierService->ensureStepSuppliers(
+                tenantId: $productionOrder->tenant_id,
+                costLines: $productionOrderData['production_costs'] ?? [],
+                field: 'production_costs',
+                currentSupplierIds: $this->productionOrderRepository->costsFor($productionOrder->id)
+                    ->pluck('supplier_id')->filter()->unique()->values()->all()
+            );
+
             $orderId = !empty($productionOrderData['order_id']) ? (int)$productionOrderData['order_id'] : null;
 
             if ($orderId && $orderId !== $productionOrder->order_id) {
@@ -268,6 +298,7 @@ class ProductionOrderService
             $productionOrderData['quantity'] = round((float)$productionOrderData['quantity'], 3);
             $productionOrderData['other_cost'] = $this->otherCost(
                 productionCosts: $productionOrderData['production_costs'] ?? [],
+                extraCosts: $productionOrderData['production_extras'] ?? [],
                 quantity: $productionOrderData['quantity']
             );
             $productionOrderData['planned_date'] = $productionOrderData['planned_date'] ?? null;
@@ -278,6 +309,7 @@ class ProductionOrderService
 
             $this->productionOrderRepository->replaceItems($productionOrder, $productionOrderData['production_items']);
             $this->productionOrderRepository->replaceCosts($productionOrder, $productionOrderData['production_costs'] ?? []);
+            $this->productionOrderRepository->replaceExtraCosts($productionOrder, $productionOrderData['production_extras'] ?? []);
 
             DB::commit();
 
@@ -355,7 +387,8 @@ class ProductionOrderService
 
             $productionOrder = $this->moveToStatus(
                 productionOrder: $productionOrder,
-                toStatus: (int)$productionOrderData['status']
+                toStatus: (int)$productionOrderData['status'],
+                receiveRemaining: (bool)($productionOrderData['receive_remaining'] ?? true)
             );
 
             DB::commit();
@@ -374,18 +407,402 @@ class ProductionOrderService
 
     /**
      *
+     * Summary: Receive finished products for an order in progress (part of the batch finished, or
+     * delivered back by the last supplier). They go into stock at the batch's remaining cost
+     * spread over the units still to come. Receiving the last of the quantity completes the order
+     *
+     * @param int $productionOrderId
+     * @param array $productionReceiptData
+     * @return ProductionOrder
+     * @throws Throwable
+     */
+    public function receive(int $productionOrderId, array $productionReceiptData): ProductionOrder
+    {
+        try {
+            DB::beginTransaction();
+
+            $productionOrder = $this->productionOrderRepository->showForUpdate(
+                tenantId: TenantContextHelper::requireTenantId(),
+                productionOrderId: $productionOrderId
+            );
+
+            if (!in_array($productionOrder->status, ProductionOrderConstant::RECEIVABLE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'quantity' => $productionOrder->status === ProductionOrderConstant::STATUS_DRAFT
+                        ? 'Start the production order before receiving products.'
+                        : 'A ' . strtolower($productionOrder->status_label) . ' production order can\'t receive '
+                        . 'products.',
+                ]);
+            }
+
+            $this->lockProductVariant($productionOrder);
+
+            $productionOrder = $this->receiveProducts(
+                productionOrder: $productionOrder,
+                productionReceiptData: $productionReceiptData,
+                field: 'quantity'
+            );
+
+            if ($this->remainingQuantity($productionOrder) <= 0) {
+                $productionOrder = $this->moveToStatus(
+                    productionOrder: $productionOrder,
+                    toStatus: ProductionOrderConstant::STATUS_COMPLETED,
+                    receiveRemaining: false
+                );
+            }
+
+            DB::commit();
+
+            return $productionOrder;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while receiving production products-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Delete a receipt recorded by mistake, while the order is still in progress. Its
+     * products are taken back out of stock (refused if they have since been sold)
+     *
+     * @param int $productionOrderId
+     * @param int $productionReceiptId
+     * @return ProductionOrder
+     * @throws Throwable
+     */
+    public function destroyReceipt(int $productionOrderId, int $productionReceiptId): ProductionOrder
+    {
+        try {
+            DB::beginTransaction();
+
+            $productionOrder = $this->productionOrderRepository->showForUpdate(
+                tenantId: TenantContextHelper::requireTenantId(),
+                productionOrderId: $productionOrderId
+            );
+
+            if (!in_array($productionOrder->status, ProductionOrderConstant::RECEIVABLE_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'status' => 'Receipts of a ' . strtolower($productionOrder->status_label) . ' production order '
+                        . 'can\'t be deleted.',
+                ]);
+            }
+
+            $productionReceipt = $this->productionOrderRepository->showReceipt(
+                productionOrderId: $productionOrder->id,
+                productionReceiptId: $productionReceiptId
+            );
+
+            $this->lockProductVariant($productionOrder);
+
+            $this->moveFinishedStock(
+                productionOrder: $productionOrder,
+                type: StockMovementConstant::TYPE_PRODUCTION_RETURN,
+                quantity: (float)$productionReceipt->quantity,
+                unitCost: (float)$productionReceipt->unit_cost,
+                remarks: 'Receipt deleted: ' . $productionOrder->code
+            );
+
+            $this->productionOrderRepository->destroyReceipt($productionReceipt);
+
+            $receivedQuantity = round((float)$productionOrder->received_quantity - (float)$productionReceipt->quantity, 3);
+
+            $productionOrder = $this->productionOrderRepository->update($productionOrder, [
+                'received_quantity' => max(0, $receivedQuantity),
+                'received_cost' => max(0, round((float)$productionOrder->received_cost - (float)$productionReceipt->total_cost, 2)),
+                'updated_by' => Auth::id() ?? null,
+            ]);
+
+            DB::commit();
+
+            return $productionOrder;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while deleting the production receipt-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Put unused raw materials back into stock (returned by a supplier, or left over
+     * in-house) at the cost they were issued at. This lowers the batch's cost: for the products
+     * still to come while in progress, or the loss once completed
+     *
+     * @param int $productionOrderId
+     * @param array $materialReturnData
+     * @return ProductionOrder
+     * @throws Throwable
+     */
+    public function returnUnusedMaterials(int $productionOrderId, array $materialReturnData): ProductionOrder
+    {
+        try {
+            DB::beginTransaction();
+
+            $productionOrder = $this->productionOrderRepository->showForUpdate(
+                tenantId: TenantContextHelper::requireTenantId(),
+                productionOrderId: $productionOrderId
+            );
+
+            if (!in_array($productionOrder->status, ProductionOrderConstant::MATERIAL_RETURN_STATUSES, true)) {
+                throw ValidationException::withMessages([
+                    'items' => $productionOrder->status === ProductionOrderConstant::STATUS_DRAFT
+                        ? 'The raw materials of a draft haven\'t left stock yet.'
+                        : 'Raw materials can\'t be returned to a cancelled production order.',
+                ]);
+            }
+
+            $productionOrderItems = $this->productionOrderRepository->itemsFor($productionOrder->id)->keyBy('id');
+            $returnLines = array_values($materialReturnData['items']);
+            $returnedCost = 0;
+
+            uasort($returnLines, fn($a, $b) => ($productionOrderItems->get((int)$a['production_order_item_id'])?->raw_material_id ?? 0)
+                <=> ($productionOrderItems->get((int)$b['production_order_item_id'])?->raw_material_id ?? 0));
+
+            foreach ($returnLines as $index => $returnLineData) {
+                $productionOrderItem = $productionOrderItems->get((int)$returnLineData['production_order_item_id']);
+
+                if (!$productionOrderItem) {
+                    throw ValidationException::withMessages([
+                        'items.' . $index . '.production_order_item_id' => 'This raw material is not on the order.',
+                    ]);
+                }
+
+                $quantity = round((float)$returnLineData['quantity'], 3);
+                $returnable = round((float)$productionOrderItem->quantity - (float)$productionOrderItem->returned_quantity, 3);
+
+                if ($quantity > $returnable) {
+                    throw ValidationException::withMessages([
+                        'items.' . $index . '.quantity' => $returnable > 0
+                            ? 'Only ' . $this->formatQuantity($returnable) . ' can be returned.'
+                            : 'All of this raw material has already been returned.',
+                    ]);
+                }
+
+                $unitCost = (float)$productionOrderItem->unit_cost;
+                $totalCost = round($quantity * $unitCost, 2);
+
+                $this->moveItemStock(
+                    productionOrderItem: $productionOrderItem,
+                    store: fn() => $this->rawMaterialMovementService->store([
+                        'raw_material_id' => $productionOrderItem->raw_material_id,
+                        'type' => RawMaterialMovementConstant::TYPE_PRODUCTION_UNUSED,
+                        'quantity' => $quantity,
+                        'unit_cost' => $unitCost,
+                        'reference_type' => ProductionOrder::class,
+                        'reference_id' => $productionOrder->id,
+                        'remarks' => 'Returned unused from production ' . $productionOrder->code,
+                    ])
+                );
+
+                $this->productionOrderRepository->storeMaterialReturn([
+                    'tenant_id' => $productionOrder->tenant_id,
+                    'production_order_id' => $productionOrder->id,
+                    'production_order_item_id' => $productionOrderItem->id,
+                    'raw_material_id' => $productionOrderItem->raw_material_id,
+                    'quantity' => $quantity,
+                    'unit_cost' => $unitCost,
+                    'total_cost' => $totalCost,
+                    'returned_date' => $materialReturnData['returned_date'],
+                    'remarks' => $materialReturnData['remarks'] ?? null,
+                    'created_by' => Auth::id() ?? null,
+                ]);
+
+                $this->productionOrderRepository->updateItemReturnedQuantity(
+                    productionOrderItem: $productionOrderItem,
+                    returnedQuantity: (float)$productionOrderItem->returned_quantity + $quantity
+                );
+
+                $returnedCost += $totalCost;
+            }
+
+            $productionOrder = $this->productionOrderRepository->update($productionOrder, [
+                'returned_material_cost' => round((float)$productionOrder->returned_material_cost + $returnedCost, 2),
+                'updated_by' => Auth::id() ?? null,
+            ]);
+
+            if ($productionOrder->status === ProductionOrderConstant::STATUS_COMPLETED) {
+                $productionOrder = $this->productionOrderRepository->update(
+                    $productionOrder,
+                    $this->completedTotals($productionOrder) + ['updated_by' => Auth::id() ?? null]
+                );
+            }
+
+            DB::commit();
+
+            return $productionOrder;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while returning unused raw materials-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Mark a step done while the order is in progress: how many were done (a per-unit
+     * step, up to the batch quantity) and when. An in-house step is only tracked; a supplier's step
+     * is owed to the supplier from then (and can go on a supplier bill), and the batch is costed at
+     * what it is owed
+     *
+     * @param int $productionOrderId
+     * @param int $productionOrderCostId
+     * @param array $stepData
+     * @return ProductionOrder
+     * @throws Throwable
+     */
+    public function markStepDone(int $productionOrderId, int $productionOrderCostId, array $stepData): ProductionOrder
+    {
+        try {
+            DB::beginTransaction();
+
+            [$productionOrder, $productionOrderCost] = $this->lockStep($productionOrderId, $productionOrderCostId);
+
+            if ($productionOrderCost->done_date !== null) {
+                throw ValidationException::withMessages([
+                    'done_date' => 'This step is already marked done.',
+                ]);
+            }
+
+            $doneQuantity = null;
+
+            if ($productionOrderCost->type === ProductionOrderConstant::COST_PER_UNIT) {
+                $doneQuantity = round((float)($stepData['done_quantity'] ?? $productionOrder->quantity), 3);
+
+                if ($doneQuantity <= 0 || $doneQuantity > (float)$productionOrder->quantity) {
+                    throw ValidationException::withMessages([
+                        'done_quantity' => 'Enter how many were done, up to '
+                            . $this->formatQuantity((float)$productionOrder->quantity) . '.',
+                    ]);
+                }
+            }
+
+            $this->productionOrderRepository->updateCostDone($productionOrderCost, [
+                'done_quantity' => $doneQuantity,
+                'done_date' => $stepData['done_date'],
+                'owed_amount' => $productionOrderCost->supplier_id ? $productionOrderCost->owedFor($doneQuantity) : null,
+            ]);
+
+            DB::commit();
+
+            return $productionOrder;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while marking a production step done-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Mark a step not done again (marked by mistake), while the order is in progress and
+     * the step is not on a supplier bill
+     *
+     * @param int $productionOrderId
+     * @param int $productionOrderCostId
+     * @return ProductionOrder
+     * @throws Throwable
+     */
+    public function undoStepDone(int $productionOrderId, int $productionOrderCostId): ProductionOrder
+    {
+        try {
+            DB::beginTransaction();
+
+            [$productionOrder, $productionOrderCost] = $this->lockStep($productionOrderId, $productionOrderCostId);
+
+            if ($productionOrderCost->supplier_bill_id !== null) {
+                throw ValidationException::withMessages([
+                    'done_date' => 'This step is on a supplier bill. Cancel the bill first.',
+                ]);
+            }
+
+            $this->productionOrderRepository->updateCostDone($productionOrderCost, []);
+
+            DB::commit();
+
+            return $productionOrder;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::rollback(
+                exception: $exception,
+                message: 'An error occurred while undoing a production step-(service): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Lock the production order and find one of its steps; the order must be in progress.
+     * Runs inside the caller's transaction
+     *
+     * @param int $productionOrderId
+     * @param int $productionOrderCostId
+     * @return array{0: ProductionOrder, 1: ProductionOrderCost}
+     * @throws Exception
+     */
+    private function lockStep(int $productionOrderId, int $productionOrderCostId): array
+    {
+        $productionOrder = $this->productionOrderRepository->showForUpdate(
+            tenantId: TenantContextHelper::requireTenantId(),
+            productionOrderId: $productionOrderId
+        );
+
+        if (!in_array($productionOrder->status, ProductionOrderConstant::STEP_STATUSES, true)) {
+            throw ValidationException::withMessages([
+                'done_date' => $productionOrder->status === ProductionOrderConstant::STATUS_DRAFT
+                    ? 'Start the production order first.'
+                    : 'The steps of a ' . strtolower($productionOrder->status_label) . ' production order can\'t change.',
+            ]);
+        }
+
+        $productionOrderCost = $this->productionOrderRepository->showCost(
+            productionOrderId: $productionOrder->id,
+            productionOrderCostId: $productionOrderCostId
+        );
+
+        return [$productionOrder, $productionOrderCost];
+    }
+
+    /**
+     *
      * Summary: Apply a status change and its stock movements. Starting takes the raw materials out
-     * of stock at their average cost; completing (starting first if needed) adds the finished
-     * products at (materials + cost lines + extra costs) per unit, which feeds the product's average cost; cancelling
-     * takes the finished products back out (refused if they have since been sold) and puts the
-     * raw materials back at the cost they left at. Runs inside the caller's transaction
+     * of stock at their average cost (into the workshop, or sent to the suppliers). Completing
+     * (starting first if needed) receives whatever is still to come unless receiveRemaining is
+     * false (a short delivery), then fixes the batch's cost: the cost of what was never received is
+     * kept as its loss; steps not marked done yet are marked done for what was received.
+     * Cancelling (refused while a step is on a supplier bill) takes every received product back out
+     * (refused if sold) and puts the raw materials not yet returned back at the cost they left at.
+     * Runs inside the caller's transaction
      *
      * @param ProductionOrder $productionOrder
      * @param int $toStatus
+     * @param bool $receiveRemaining
      * @return ProductionOrder
      * @throws Exception
      */
-    private function moveToStatus(ProductionOrder $productionOrder, int $toStatus): ProductionOrder
+    private function moveToStatus(
+        ProductionOrder $productionOrder,
+        int             $toStatus,
+        bool            $receiveRemaining = true
+    ): ProductionOrder
     {
         $fromStatus = $productionOrder->status;
 
@@ -396,53 +813,82 @@ class ProductionOrderService
             ]);
         }
 
-        $productionOrderData = [
-            'status' => $toStatus,
-            'updated_by' => Auth::id() ?? null,
-        ];
+        if ($toStatus === ProductionOrderConstant::STATUS_CANCELLED) {
+            $billedStep = $this->productionOrderRepository->costsFor($productionOrder->id)
+                ->first(fn(ProductionOrderCost $productionOrderCost) => $productionOrderCost->supplier_bill_id !== null);
 
-        // Lock the finished product before the raw materials, the same order purchases lock them in
+            if ($billedStep) {
+                throw ValidationException::withMessages([
+                    'status' => 'A step of this order is on a supplier bill. Cancel the bill first.',
+                ]);
+            }
+        }
+
         if ($toStatus === ProductionOrderConstant::STATUS_COMPLETED
-            || $fromStatus === ProductionOrderConstant::STATUS_COMPLETED) {
-            $this->lockProductVariant($productionOrder);
+            || in_array($fromStatus, ProductionOrderConstant::MATERIALS_ISSUED_STATUSES, true)) {
+            $this->lockProductVariant(
+                productionOrder: $productionOrder,
+                withTrashed: $toStatus === ProductionOrderConstant::STATUS_CANCELLED
+            );
         }
 
         if ($fromStatus === ProductionOrderConstant::STATUS_DRAFT && $toStatus !== ProductionOrderConstant::STATUS_CANCELLED) {
-            $productionOrderData['material_cost'] = $this->issueMaterials($productionOrder);
-            $productionOrderData['started_at'] = now();
+            $productionOrder = $this->productionOrderRepository->update($productionOrder, [
+                'status' => ProductionOrderConstant::STATUS_IN_PROGRESS,
+                'material_cost' => $this->issueMaterials($productionOrder),
+                'started_at' => now(),
+                'updated_by' => Auth::id() ?? null,
+            ]);
         }
 
         if ($toStatus === ProductionOrderConstant::STATUS_COMPLETED) {
-            $materialCost = (float)($productionOrderData['material_cost'] ?? $productionOrder->material_cost);
-            $totalCost = round($materialCost + (float)$productionOrder->other_cost, 2);
-            $unitCost = round($totalCost / (float)$productionOrder->quantity, 4);
+            $remainingQuantity = $this->remainingQuantity($productionOrder);
 
-            $this->moveFinishedStock(
-                productionOrder: $productionOrder,
-                type: StockMovementConstant::TYPE_PRODUCTION,
-                unitCost: $unitCost
-            );
-
-            $productionOrderData['total_cost'] = $totalCost;
-            $productionOrderData['unit_cost'] = $unitCost;
-            $productionOrderData['completed_at'] = now();
-        }
-
-        if ($toStatus === ProductionOrderConstant::STATUS_CANCELLED) {
-            if ($fromStatus === ProductionOrderConstant::STATUS_COMPLETED) {
-                $this->moveFinishedStock(
+            if ($receiveRemaining && $remainingQuantity > 0) {
+                $productionOrder = $this->receiveProducts(
                     productionOrder: $productionOrder,
-                    type: StockMovementConstant::TYPE_PRODUCTION_RETURN,
-                    unitCost: (float)$productionOrder->unit_cost
+                    productionReceiptData: [
+                        'quantity' => $remainingQuantity,
+                        'received_date' => now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString(),
+                    ],
+                    field: 'status'
                 );
             }
 
-            if (in_array($fromStatus, ProductionOrderConstant::MATERIALS_ISSUED_STATUSES, true)) {
-                $this->returnMaterials($productionOrder);
-            }
+            $this->finishOpenSteps($productionOrder);
+
+            $productionOrder = $this->productionOrderRepository->update(
+                $productionOrder,
+                $this->completedTotals($productionOrder) + [
+                    'status' => ProductionOrderConstant::STATUS_COMPLETED,
+                    'completed_at' => now(),
+                    'updated_by' => Auth::id() ?? null,
+                ]
+            );
         }
 
-        $productionOrder = $this->productionOrderRepository->update($productionOrder, $productionOrderData);
+        if ($toStatus === ProductionOrderConstant::STATUS_CANCELLED) {
+            if (in_array($fromStatus, ProductionOrderConstant::MATERIALS_ISSUED_STATUSES, true)) {
+                $receipts = $this->productionOrderRepository->receiptsFor($productionOrder->id);
+
+                foreach ($receipts->reverse() as $productionReceipt) {
+                    $this->moveFinishedStock(
+                        productionOrder: $productionOrder,
+                        type: StockMovementConstant::TYPE_PRODUCTION_RETURN,
+                        quantity: (float)$productionReceipt->quantity,
+                        unitCost: (float)$productionReceipt->unit_cost,
+                        remarks: 'Production cancelled: ' . $productionOrder->code
+                    );
+                }
+
+                $this->returnIssuedMaterials($productionOrder);
+            }
+
+            $productionOrder = $this->productionOrderRepository->update($productionOrder, [
+                'status' => ProductionOrderConstant::STATUS_CANCELLED,
+                'updated_by' => Auth::id() ?? null,
+            ]);
+        }
 
         $orderNote = $this->syncLinkedOrder(
             productionOrder: $productionOrder,
@@ -450,10 +896,213 @@ class ProductionOrderService
             toStatus: $toStatus
         );
 
-        // Not a column: tells the user what happened to the linked customer order
         $productionOrder->setAttribute('order_note', $orderNote);
 
         return $productionOrder;
+    }
+
+    /**
+     *
+     * Summary: Record a receipt of finished products and add them to stock. Each unit takes the
+     * batch's cost not yet in stock spread over the units still to come (so returned materials and
+     * earlier receipts are allowed for). Runs inside the caller's transaction, with the product variant locked
+     *
+     * @param ProductionOrder $productionOrder
+     * @param array $productionReceiptData
+     * @param string $field where a quantity error is reported
+     * @return ProductionOrder
+     * @throws Exception
+     */
+    private function receiveProducts(
+        ProductionOrder $productionOrder,
+        array           $productionReceiptData,
+        string          $field
+    ): ProductionOrder
+    {
+        $quantity = round((float)$productionReceiptData['quantity'], 3);
+        $remainingQuantity = $this->remainingQuantity($productionOrder);
+
+        if ($quantity > $remainingQuantity) {
+            throw ValidationException::withMessages([
+                $field => 'Only ' . $this->formatQuantity($remainingQuantity) . ' more can be received on this order.',
+            ]);
+        }
+
+        $remainingCost = max(0, round($this->expectedTotalCost($productionOrder) - (float)$productionOrder->received_cost, 2));
+        $unitCost = round($remainingCost / $remainingQuantity, 4);
+        $totalCost = $quantity == $remainingQuantity ? $remainingCost : round($unitCost * $quantity, 2);
+
+        $receivedQuantity = round((float)$productionOrder->received_quantity + $quantity, 3);
+
+        $this->moveFinishedStock(
+            productionOrder: $productionOrder,
+            type: StockMovementConstant::TYPE_PRODUCTION,
+            quantity: $quantity,
+            unitCost: $unitCost,
+            remarks: 'Made in production ' . $productionOrder->code
+        );
+
+        $this->productionOrderRepository->storeReceipt([
+            'tenant_id' => $productionOrder->tenant_id,
+            'production_order_id' => $productionOrder->id,
+            'quantity' => $quantity,
+            'unit_cost' => $unitCost,
+            'total_cost' => $totalCost,
+            'received_date' => $productionReceiptData['received_date'],
+            'reference' => $productionReceiptData['reference'] ?? null,
+            'remarks' => $productionReceiptData['remarks'] ?? null,
+            'created_by' => Auth::id() ?? null,
+        ]);
+
+        return $this->productionOrderRepository->update($productionOrder, [
+            'received_quantity' => $receivedQuantity,
+            'received_cost' => round((float)$productionOrder->received_cost + $totalCost, 2),
+            'updated_by' => Auth::id() ?? null,
+        ]);
+    }
+
+    /**
+     *
+     * Summary: A completed batch's final cost: the materials used (less those returned) and its
+     * cost lines, each at what it costs now (a supplier's step at what the supplier is owed). Each
+     * received unit cost the average of what went into stock; the cost not in stock is the loss
+     *
+     * @param ProductionOrder $productionOrder
+     * @return array{other_cost: float, total_cost: float, unit_cost: float|null, loss_cost: float}
+     * @throws Exception
+     */
+    private function completedTotals(ProductionOrder $productionOrder): array
+    {
+        $otherCost = $this->currentOtherCost($productionOrder);
+        $totalCost = round(
+            (float)$productionOrder->material_cost - (float)$productionOrder->returned_material_cost + $otherCost,
+            2
+        );
+        $receivedQuantity = (float)$productionOrder->received_quantity;
+
+        return [
+            'other_cost' => $otherCost,
+            'total_cost' => $totalCost,
+            'unit_cost' => $receivedQuantity > 0
+                ? round((float)$productionOrder->received_cost / $receivedQuantity, 4)
+                : null,
+            'loss_cost' => round($totalCost - (float)$productionOrder->received_cost, 2),
+        ];
+    }
+
+    /**
+     *
+     * Summary: What the whole batch is expected to cost while in progress: the materials issued
+     * (less those returned) and its cost lines at what they cost now
+     *
+     * @param ProductionOrder $productionOrder
+     * @return float
+     * @throws Exception
+     */
+    private function expectedTotalCost(ProductionOrder $productionOrder): float
+    {
+        return round(
+            (float)$productionOrder->material_cost - (float)$productionOrder->returned_material_cost
+            + $this->currentOtherCost($productionOrder),
+            2
+        );
+    }
+
+    /**
+     *
+     * Summary: The batch's steps (a supplier's step at what it is owed once done) and extra costs
+     * added up
+     *
+     * @param ProductionOrder $productionOrder
+     * @return float
+     * @throws Exception
+     */
+    private function currentOtherCost(ProductionOrder $productionOrder): float
+    {
+        return round(
+            $this->productionOrderRepository->costsFor($productionOrder->id)
+                ->sum(fn(ProductionOrderCost $productionOrderCost) => $productionOrderCost->currentAmount())
+            + $this->productionOrderRepository->extraCostsTotal($productionOrder->id),
+            2
+        );
+    }
+
+    /**
+     *
+     * Summary: On completion, mark the steps not marked done yet as done: a per-unit step for what
+     * was received, a batch step in full (a supplier is owed for its steps)
+     *
+     * @param ProductionOrder $productionOrder
+     * @return void
+     * @throws Exception
+     */
+    private function finishOpenSteps(ProductionOrder $productionOrder): void
+    {
+        $openSteps = $this->productionOrderRepository->costsFor($productionOrder->id)
+            ->filter(fn(ProductionOrderCost $productionOrderCost) => $productionOrderCost->done_date === null);
+
+        foreach ($openSteps as $productionOrderCost) {
+            $doneQuantity = $productionOrderCost->type === ProductionOrderConstant::COST_PER_UNIT
+                ? (float)$productionOrder->received_quantity
+                : null;
+
+            $this->productionOrderRepository->updateCostDone($productionOrderCost, [
+                'done_quantity' => $doneQuantity,
+                'done_date' => now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString(),
+                'owed_amount' => $productionOrderCost->supplier_id ? $productionOrderCost->owedFor($doneQuantity) : null,
+            ]);
+        }
+    }
+
+    /**
+     *
+     * Summary: Each supplier doing steps of the batch: its steps' cost now, what it is owed for the
+     * steps done, and how much of that is on a supplier bill
+     *
+     * @param ProductionOrder $productionOrder
+     * @return array<int, array{supplier: mixed, steps_cost: float, owed: float, billed: float}>
+     * @throws Exception
+     */
+    public function supplierSummary(ProductionOrder $productionOrder): array
+    {
+        $costs = $productionOrder->relationLoaded('costs')
+            ? $productionOrder->costs
+            : $this->productionOrderRepository->costsFor($productionOrder->id)->load('supplier:id,code,name');
+
+        return $costs->filter(fn(ProductionOrderCost $productionOrderCost) => $productionOrderCost->supplier_id)
+            ->groupBy('supplier_id')
+            ->map(fn($supplierCosts) => [
+                'supplier' => $supplierCosts->first()->supplier?->only(['id', 'code', 'name']),
+                'steps_cost' => round($supplierCosts->sum(fn($productionOrderCost) => $productionOrderCost->currentAmount()), 2),
+                'owed' => round($supplierCosts->whereNotNull('done_date')->sum(fn($productionOrderCost) => (float)$productionOrderCost->owed_amount), 2),
+                'billed' => round($supplierCosts->whereNotNull('supplier_bill_id')->sum(fn($productionOrderCost) => (float)$productionOrderCost->owed_amount), 2),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     *
+     * Summary: How many units are still to be received
+     *
+     * @param ProductionOrder $productionOrder
+     * @return float
+     */
+    private function remainingQuantity(ProductionOrder $productionOrder): float
+    {
+        return max(0, round((float)$productionOrder->quantity - (float)$productionOrder->received_quantity, 3));
+    }
+
+    /**
+     *
+     * Summary: A quantity without trailing zeros, for messages
+     *
+     * @param float $quantity
+     * @return string
+     */
+    private function formatQuantity(float $quantity): string
+    {
+        return rtrim(rtrim(number_format($quantity, 3, '.', ''), '0'), '.');
     }
 
     /**
@@ -607,24 +1256,30 @@ class ProductionOrderService
 
     /**
      *
-     * Summary: Put the order's raw materials back into stock at the cost they were issued at, so
-     * their average cost goes back to what it was
+     * Summary: Put the raw materials not yet returned back into stock at the cost they were issued
+     * at, so their average cost goes back to what it was
      *
      * @param ProductionOrder $productionOrder
      * @return void
      * @throws Exception
      */
-    private function returnMaterials(ProductionOrder $productionOrder): void
+    private function returnIssuedMaterials(ProductionOrder $productionOrder): void
     {
         $productionOrderItems = $this->productionOrderRepository->itemsFor($productionOrder->id);
 
         foreach ($productionOrderItems->sortBy('raw_material_id') as $productionOrderItem) {
+            $quantity = round((float)$productionOrderItem->quantity - (float)$productionOrderItem->returned_quantity, 3);
+
+            if ($quantity <= 0) {
+                continue;
+            }
+
             $this->moveItemStock(
                 productionOrderItem: $productionOrderItem,
                 store: fn() => $this->rawMaterialMovementService->store([
                     'raw_material_id' => $productionOrderItem->raw_material_id,
                     'type' => RawMaterialMovementConstant::TYPE_PRODUCTION_RETURN,
-                    'quantity' => (float)$productionOrderItem->quantity,
+                    'quantity' => $quantity,
                     'unit_cost' => $productionOrderItem->unit_cost,
                     'reference_type' => ProductionOrder::class,
                     'reference_id' => $productionOrder->id,
@@ -636,16 +1291,24 @@ class ProductionOrderService
 
     /**
      *
-     * Summary: Add the finished products to stock (TYPE_PRODUCTION) or take them back out
-     * (TYPE_PRODUCTION_RETURN) at the batch's unit cost
+     * Summary: Add finished products to stock (TYPE_PRODUCTION) or take them back out
+     * (TYPE_PRODUCTION_RETURN) at the cost they were received at
      *
      * @param ProductionOrder $productionOrder
      * @param int $type
+     * @param float $quantity
      * @param float $unitCost
+     * @param string $remarks
      * @return void
-     * @throws ValidationException
+     * @throws ValidationException|Throwable
      */
-    private function moveFinishedStock(ProductionOrder $productionOrder, int $type, float $unitCost): void
+    private function moveFinishedStock(
+        ProductionOrder $productionOrder,
+        int             $type,
+        float           $quantity,
+        float           $unitCost,
+        string          $remarks
+    ): void
     {
         $isAdding = $type === StockMovementConstant::TYPE_PRODUCTION;
 
@@ -653,11 +1316,11 @@ class ProductionOrderService
             $this->stockMovementService->store([
                 'product_variant_id' => $productionOrder->product_variant_id,
                 'type' => $type,
-                'quantity' => ($isAdding ? 1 : -1) * (float)$productionOrder->quantity,
+                'quantity' => ($isAdding ? 1 : -1) * $quantity,
                 'unit_cost' => $unitCost,
                 'reference_type' => ProductionOrder::class,
                 'reference_id' => $productionOrder->id,
-                'remarks' => ($isAdding ? 'Made in production ' : 'Production cancelled: ') . $productionOrder->code,
+                'remarks' => $remarks,
             ]);
 
         } catch (ValidationException $exception) {
@@ -706,19 +1369,20 @@ class ProductionOrderService
     /**
      *
      * Summary: Lock the product variant being made until the transaction ends. A deleted product
-     * can't be completed
+     * can't receive products, but can be cancelled out of stock (withTrashed)
      *
      * @param ProductionOrder $productionOrder
+     * @param bool $withTrashed
      * @return void
      * @throws Exception
      */
-    private function lockProductVariant(ProductionOrder $productionOrder): void
+    private function lockProductVariant(ProductionOrder $productionOrder, bool $withTrashed = false): void
     {
         try {
             $this->productVariantRepository->showForUpdate(
                 tenantId: $productionOrder->tenant_id,
                 productVariantId: $productionOrder->product_variant_id,
-                withTrashed: $productionOrder->status === ProductionOrderConstant::STATUS_COMPLETED
+                withTrashed: $withTrashed
             );
 
         } catch (ModelNotFoundException) {
@@ -730,23 +1394,31 @@ class ProductionOrderService
 
     /**
      *
-     * Summary: What the batch's cost lines and extra costs add up to: each cost line's amount per
-     * unit times the quantity, plus each extra cost
+     * Summary: What the batch's steps and extra costs add up to: each per-unit step times the
+     * quantity, each per-batch step and extra cost once; a salaried step costs nothing
      *
      * @param array $productionCosts
+     * @param array $extraCosts
      * @param float $quantity
      * @return float
      */
-    private function otherCost(array $productionCosts, float $quantity): float
+    private function otherCost(array $productionCosts, array $extraCosts, float $quantity): float
     {
         $total = 0;
 
         foreach ($productionCosts as $productionCostData) {
+            $type = (int)$productionCostData['type'];
             $amount = round((float)$productionCostData['amount'], 2);
 
-            $total += (int)$productionCostData['type'] === ProductionOrderConstant::COST_PER_UNIT
-                ? round($amount * $quantity, 2)
-                : $amount;
+            if ($type === ProductionOrderConstant::COST_SALARY) {
+                continue;
+            }
+
+            $total += $type === ProductionOrderConstant::COST_PER_UNIT ? round($amount * $quantity, 2) : $amount;
+        }
+
+        foreach ($extraCosts as $extraCostData) {
+            $total += round((float)$extraCostData['amount'], 2);
         }
 
         return round($total, 2);

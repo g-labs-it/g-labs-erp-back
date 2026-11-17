@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Constants\ProductionOrderConstant;
 use Illuminate\Database\Eloquent\Attributes\Appends;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Casts\Attribute;
@@ -20,7 +21,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'created_by',
     'updated_by',
 ])]
-#[Appends(['material_cost', 'other_cost', 'unit_cost'])]
+#[Appends(['material_cost', 'other_cost', 'batch_cost', 'unit_cost'])]
 class Recipe extends Model
 {
     use SoftDeletes, LogsActivity;
@@ -76,7 +77,8 @@ class Recipe extends Model
 
     /**
      *
-     * Summary: The cost lines (labour, cutting, packing...) for one unit. Null until they are loaded
+     * Summary: The per-unit steps and costs (labour, cutting, printing...) for one unit. Null until
+     * they are loaded
      *
      * @return Attribute
      */
@@ -87,14 +89,36 @@ class Recipe extends Model
                 return null;
             }
 
-            return round($this->costs->sum(fn(RecipeCost $cost) => (float)$cost->amount), 2);
+            return round($this->costs
+                ->where('type', '=', ProductionOrderConstant::COST_PER_UNIT)
+                ->sum(fn(RecipeCost $cost) => (float)$cost->amount), 2);
         });
     }
 
     /**
      *
-     * Summary: The estimated cost of one unit: materials plus the cost lines. Null until the items
-     * and cost lines are loaded
+     * Summary: The steps and costs charged once for a batch (a setup charge, transport), whatever
+     * its size, so they are not in the unit cost. Null until they are loaded
+     *
+     * @return Attribute
+     */
+    protected function batchCost(): Attribute
+    {
+        return Attribute::get(function () {
+            if (!$this->relationLoaded('costs')) {
+                return null;
+            }
+
+            return round($this->costs
+                ->where('type', '=', ProductionOrderConstant::COST_EXTRA)
+                ->sum(fn(RecipeCost $cost) => (float)$cost->amount), 2);
+        });
+    }
+
+    /**
+     *
+     * Summary: The estimated cost of one unit: materials plus the per-unit steps and costs (batch
+     * charges come on top, spread over the batch). Null until the items and cost lines are loaded
      *
      * @return Attribute
      */

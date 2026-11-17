@@ -11,6 +11,7 @@ class RawMaterialMovementConstant
     const int TYPE_PURCHASE_RETURN = 5;
     const int TYPE_PRODUCTION = 6;
     const int TYPE_PRODUCTION_RETURN = 7;
+    const int TYPE_PRODUCTION_UNUSED = 8;
 
     const array TYPES = [
         self::TYPE_OPENING => 'Opening Stock',
@@ -20,6 +21,7 @@ class RawMaterialMovementConstant
         self::TYPE_PURCHASE_RETURN => 'Purchase Return',
         self::TYPE_PRODUCTION => 'Used in Production',
         self::TYPE_PRODUCTION_RETURN => 'Production Cancelled',
+        self::TYPE_PRODUCTION_UNUSED => 'Returned Unused',
     ];
 
     // The types a user may record by hand; the rest come from purchases and production
