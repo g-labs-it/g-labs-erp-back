@@ -39,6 +39,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'total',
     'paid_amount',
     'cod_amount',
+    'sold_at',
     'remarks',
     'created_by',
     'updated_by',
@@ -73,6 +74,7 @@ class Order extends Model
             'total' => 'decimal:2',
             'paid_amount' => 'decimal:2',
             'cod_amount' => 'decimal:2',
+            'sold_at' => 'date:Y-m-d',
         ];
     }
 
@@ -226,6 +228,17 @@ class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(OrderPayment::class)->orderBy('paid_at')->orderBy('id');
+    }
+
+    /**
+     *
+     * Summary: Get the files attached to this order (customer artworks)
+     *
+     * @return HasMany
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(OrderAttachment::class)->orderBy('id');
     }
 
     /**

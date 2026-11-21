@@ -17,6 +17,7 @@ use App\Http\Controllers\V1\StockMovement\StockMovementController;
 use App\Http\Controllers\V1\Order\OrderController;
 use App\Http\Controllers\V1\Order\OrderLabelController;
 use App\Http\Controllers\V1\City\CityController;
+use App\Http\Controllers\V1\OrderAttachment\OrderAttachmentController;
 use App\Http\Controllers\V1\OrderPayment\OrderPaymentController;
 use App\Http\Controllers\V1\Invoice\InvoiceController;
 use App\Http\Controllers\V1\Quotation\QuotationController;
@@ -32,6 +33,9 @@ use App\Http\Controllers\V1\CostType\CostTypeController;
 use App\Http\Controllers\V1\Customization\CustomizationController;
 use App\Http\Controllers\V1\SupplierBill\SupplierBillController;
 use App\Http\Controllers\V1\SupplierBillPayment\SupplierBillPaymentController;
+use App\Http\Controllers\V1\ExpenseCategory\ExpenseCategoryController;
+use App\Http\Controllers\V1\Expense\ExpenseController;
+use App\Http\Controllers\V1\Report\ReportController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -149,6 +153,9 @@ Route::prefix('v1')->group(function () {
         Route::post('{orderId}/payments', [OrderPaymentController::class, 'store']);
         Route::delete('{orderId}/payments/{orderPaymentId}', [OrderPaymentController::class, 'destroy']);
         Route::post('{orderId}/invoice', [InvoiceController::class, 'store']);
+        Route::post('{orderId}/attachments', [OrderAttachmentController::class, 'store']);
+        Route::get('{orderId}/attachments/{orderAttachmentId}', [OrderAttachmentController::class, 'show']);
+        Route::delete('{orderId}/attachments/{orderAttachmentId}', [OrderAttachmentController::class, 'destroy']);
     });
 
     Route::prefix('invoices')->middleware('auth:sanctum')->group(function () {
@@ -250,5 +257,30 @@ Route::prefix('v1')->group(function () {
         Route::delete('{supplierBillId}', [SupplierBillController::class, 'destroy']);
         Route::post('{supplierBillId}/payments', [SupplierBillPaymentController::class, 'store']);
         Route::delete('{supplierBillId}/payments/{supplierBillPaymentId}', [SupplierBillPaymentController::class, 'destroy']);
+    });
+
+    Route::prefix('expense-categories')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ExpenseCategoryController::class, 'index']);
+        Route::get('{expenseCategoryId}', [ExpenseCategoryController::class, 'show']);
+        Route::post('/', [ExpenseCategoryController::class, 'store']);
+        Route::put('{expenseCategoryId}', [ExpenseCategoryController::class, 'update']);
+        Route::delete('{expenseCategoryId}', [ExpenseCategoryController::class, 'destroy']);
+    });
+
+    Route::prefix('expenses')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ExpenseController::class, 'index']);
+        Route::get('summary', [ExpenseController::class, 'summary']);
+        Route::get('{expenseId}', [ExpenseController::class, 'show']);
+        Route::post('/', [ExpenseController::class, 'store']);
+        Route::put('{expenseId}', [ExpenseController::class, 'update']);
+        Route::delete('{expenseId}', [ExpenseController::class, 'destroy']);
+    });
+
+    Route::prefix('reports')->middleware('auth:sanctum')->group(function () {
+        Route::get('profit', [ReportController::class, 'profit']);
+        Route::get('product-profit', [ReportController::class, 'productProfit']);
+        Route::get('money-out', [ReportController::class, 'moneyOut']);
+        Route::get('stock-value', [ReportController::class, 'stockValue']);
+        Route::get('orders/{orderId}/profit', [ReportController::class, 'orderProfit']);
     });
 });

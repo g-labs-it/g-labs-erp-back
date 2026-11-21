@@ -135,6 +135,7 @@ class OrderService
                 'productionOrders:id,order_id,code,product_variant_id,status,quantity,received_quantity,completed_at',
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
+                'attachments.createdBy:id,name',
                 'invoice:id,order_id,code',
                 'quotation:id,order_id,code,status,valid_until',
                 'createdBy:id,name',
@@ -184,6 +185,10 @@ class OrderService
             ));
             $orderData['tenant_id'] = $tenantId;
             $orderData['status'] = $orderData['status'] ?? OrderConstant::STATUS_CONFIRMED;
+
+            $orderData['sold_at'] = in_array((int)$orderData['status'], OrderConstant::STOCK_HOLDING_STATUSES, true)
+                ? now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString()
+                : null;
             $orderData['created_by'] = Auth::id() ?? null;
 
             $order = $this->orderRepository->store($orderData);
@@ -444,10 +449,18 @@ class OrderService
                 );
             }
 
-            $order = $this->orderRepository->update($order, [
+            $statusData = [
                 'status' => $toStatus,
                 'updated_by' => Auth::id() ?? null,
-            ]);
+            ];
+
+            // Taking stock sells the order today; giving it back (cancelled) unsells it. A
+            // returned order keeps its date but is left out of the profit report by its status
+            if ($heldStock !== $holdsStock && $toStatus !== OrderConstant::STATUS_RETURNED) {
+                $statusData['sold_at'] = $holdsStock ? now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString() : null;
+            }
+
+            $order = $this->orderRepository->update($order, $statusData);
 
             $this->orderRepository->storeStatusHistory([
                 'order_id' => $order->id,
