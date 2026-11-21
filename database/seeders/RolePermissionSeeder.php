@@ -120,6 +120,19 @@ class RolePermissionSeeder extends Seeder
             'create supplier bill payment',
             'delete supplier bill payment',
 
+            // Expense (business expenses) and its categories
+            'view expense',
+            'create expense',
+            'edit expense',
+            'delete expense',
+            'view expense category',
+            'create expense category',
+            'edit expense category',
+            'delete expense category',
+
+            // Reports (profit, product profit, money out, stock value)
+            'view profit report',
+
             // Supplier
             'view supplier',
             'create supplier',
@@ -200,6 +213,15 @@ class RolePermissionSeeder extends Seeder
             'delete supplier bill',
             'create supplier bill payment',
             'delete supplier bill payment',
+            'view expense',
+            'create expense',
+            'edit expense',
+            'delete expense',
+            'view expense category',
+            'create expense category',
+            'edit expense category',
+            'delete expense category',
+            'view profit report',
             'view cost type',
             'create cost type',
             'edit cost type',
@@ -268,6 +290,12 @@ class RolePermissionSeeder extends Seeder
             'create supplier bill',
             'edit supplier bill',
             'create supplier bill payment',
+            'view expense',
+            'create expense',
+            'edit expense',
+            'view expense category',
+            'create expense category',
+            'edit expense category',
             'view cost type',
             'create cost type',
             'edit cost type',

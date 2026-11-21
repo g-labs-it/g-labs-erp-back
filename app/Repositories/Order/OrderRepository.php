@@ -174,6 +174,7 @@ class OrderRepository
             $order->total = $orderData['total'];
             $order->paid_amount = $orderData['paid_amount'];
             $order->cod_amount = $orderData['cod_amount'];
+            $order->sold_at = $orderData['sold_at'] ?? null;
             $order->remarks = $orderData['remarks'] ?? null;
             $order->created_by = $orderData['created_by'];
             $order->save();
@@ -228,6 +229,7 @@ class OrderRepository
             if (isset($orderData['total'])) $order->total = $orderData['total'];
             if (isset($orderData['paid_amount'])) $order->paid_amount = $orderData['paid_amount'];
             if (isset($orderData['cod_amount'])) $order->cod_amount = $orderData['cod_amount'];
+            if (array_key_exists('sold_at', $orderData)) $order->sold_at = $orderData['sold_at'];
             if (array_key_exists('remarks', $orderData)) $order->remarks = $orderData['remarks'];
             $order->updated_by = $orderData['updated_by'];
             $order->save();

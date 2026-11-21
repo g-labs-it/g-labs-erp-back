@@ -32,6 +32,9 @@ use App\Http\Controllers\V1\CostType\CostTypeController;
 use App\Http\Controllers\V1\Customization\CustomizationController;
 use App\Http\Controllers\V1\SupplierBill\SupplierBillController;
 use App\Http\Controllers\V1\SupplierBillPayment\SupplierBillPaymentController;
+use App\Http\Controllers\V1\ExpenseCategory\ExpenseCategoryController;
+use App\Http\Controllers\V1\Expense\ExpenseController;
+use App\Http\Controllers\V1\Report\ReportController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -250,5 +253,30 @@ Route::prefix('v1')->group(function () {
         Route::delete('{supplierBillId}', [SupplierBillController::class, 'destroy']);
         Route::post('{supplierBillId}/payments', [SupplierBillPaymentController::class, 'store']);
         Route::delete('{supplierBillId}/payments/{supplierBillPaymentId}', [SupplierBillPaymentController::class, 'destroy']);
+    });
+
+    Route::prefix('expense-categories')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ExpenseCategoryController::class, 'index']);
+        Route::get('{expenseCategoryId}', [ExpenseCategoryController::class, 'show']);
+        Route::post('/', [ExpenseCategoryController::class, 'store']);
+        Route::put('{expenseCategoryId}', [ExpenseCategoryController::class, 'update']);
+        Route::delete('{expenseCategoryId}', [ExpenseCategoryController::class, 'destroy']);
+    });
+
+    Route::prefix('expenses')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ExpenseController::class, 'index']);
+        Route::get('summary', [ExpenseController::class, 'summary']);
+        Route::get('{expenseId}', [ExpenseController::class, 'show']);
+        Route::post('/', [ExpenseController::class, 'store']);
+        Route::put('{expenseId}', [ExpenseController::class, 'update']);
+        Route::delete('{expenseId}', [ExpenseController::class, 'destroy']);
+    });
+
+    Route::prefix('reports')->middleware('auth:sanctum')->group(function () {
+        Route::get('profit', [ReportController::class, 'profit']);
+        Route::get('product-profit', [ReportController::class, 'productProfit']);
+        Route::get('money-out', [ReportController::class, 'moneyOut']);
+        Route::get('stock-value', [ReportController::class, 'stockValue']);
+        Route::get('orders/{orderId}/profit', [ReportController::class, 'orderProfit']);
     });
 });
