@@ -122,7 +122,7 @@ class ProductionOrderService
             $productionOrder->load([
                 'productVariant:id,product_id,sku,name,image,stock_quantity,average_cost,deleted_at',
                 'productVariant.product:id,code,name,unit,is_manufacturable,deleted_at',
-                'order:id,code,customer_id,status,deleted_at',
+                'order:id,code,customer_id,status,delivery_method,delivery_date,deleted_at',
                 'order.customer:id,code,name',
                 'items.rawMaterial:id,code,name,unit,stock_quantity,average_cost,is_active,deleted_at',
                 'costs.costType:id,name,is_active,deleted_at',
