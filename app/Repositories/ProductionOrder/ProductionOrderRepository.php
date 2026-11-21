@@ -31,7 +31,7 @@ class ProductionOrderRepository
             $query = ProductionOrder::with([
                 'productVariant:id,product_id,sku,name,image,deleted_at',
                 'productVariant.product:id,code,name,unit,deleted_at',
-                'order:id,code,customer_id,status,deleted_at',
+                'order:id,code,customer_id,status,delivery_method,delivery_date,deleted_at',
                 'order.customer:id,code,name',
                 'costs:id,production_order_id,supplier_id',
                 'costs.supplier:id,code,name,deleted_at',
