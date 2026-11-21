@@ -17,6 +17,7 @@ use App\Http\Controllers\V1\StockMovement\StockMovementController;
 use App\Http\Controllers\V1\Order\OrderController;
 use App\Http\Controllers\V1\Order\OrderLabelController;
 use App\Http\Controllers\V1\City\CityController;
+use App\Http\Controllers\V1\OrderAttachment\OrderAttachmentController;
 use App\Http\Controllers\V1\OrderPayment\OrderPaymentController;
 use App\Http\Controllers\V1\Invoice\InvoiceController;
 use App\Http\Controllers\V1\Quotation\QuotationController;
@@ -152,6 +153,9 @@ Route::prefix('v1')->group(function () {
         Route::post('{orderId}/payments', [OrderPaymentController::class, 'store']);
         Route::delete('{orderId}/payments/{orderPaymentId}', [OrderPaymentController::class, 'destroy']);
         Route::post('{orderId}/invoice', [InvoiceController::class, 'store']);
+        Route::post('{orderId}/attachments', [OrderAttachmentController::class, 'store']);
+        Route::get('{orderId}/attachments/{orderAttachmentId}', [OrderAttachmentController::class, 'show']);
+        Route::delete('{orderId}/attachments/{orderAttachmentId}', [OrderAttachmentController::class, 'destroy']);
     });
 
     Route::prefix('invoices')->middleware('auth:sanctum')->group(function () {

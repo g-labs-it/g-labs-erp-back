@@ -29,7 +29,7 @@ class OrderRepository
                 'customer:id,code,name',
                 'invoice:id,order_id,code',
                 'quotation:id,order_id,code,status,valid_until',
-            ])->withCount('items')->orderBy('id', 'DESC');
+            ])->withCount(['items', 'attachments'])->orderBy('id', 'DESC');
 
             if ($search) {
                 foreach ($search as $filterKey => $filterValue) {

@@ -135,6 +135,7 @@ class OrderService
                 'productionOrders:id,order_id,code,product_variant_id,status,quantity,received_quantity,completed_at',
                 'statusHistories.createdBy:id,name',
                 'payments.createdBy:id,name',
+                'attachments.createdBy:id,name',
                 'invoice:id,order_id,code',
                 'quotation:id,order_id,code,status,valid_until',
                 'createdBy:id,name',

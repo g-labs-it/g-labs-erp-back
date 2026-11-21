@@ -232,6 +232,17 @@ class Order extends Model
 
     /**
      *
+     * Summary: Get the files attached to this order (customer artworks)
+     *
+     * @return HasMany
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(OrderAttachment::class)->orderBy('id');
+    }
+
+    /**
+     *
      * Summary: Get the invoice of this order, if one was generated
      *
      * @return HasOne
