@@ -2,6 +2,7 @@
 
 namespace App\Repositories\Recipe;
 
+use App\Constants\ProductionOrderConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Models\Recipe;
 use App\Models\RecipeCost;
@@ -29,6 +30,7 @@ class RecipeRepository
                 'productVariant.product:id,code,name,unit,is_manufacturable,deleted_at',
                 'items.rawMaterial:id,code,name,unit,average_cost,stock_quantity,is_active,deleted_at',
                 'costs.costType:id,name,is_active,deleted_at',
+                'costs.supplier:id,code,name,is_active,deleted_at',
             ])->withCount([
                 'items',
             ])->orderBy('id', 'DESC');
@@ -108,6 +110,7 @@ class RecipeRepository
                 'productVariant.product:id,code,name,unit,is_manufacturable,deleted_at',
                 'items.rawMaterial:id,code,name,unit,average_cost,stock_quantity,is_active,deleted_at',
                 'costs.costType:id,name,is_active,deleted_at',
+                'costs.supplier:id,code,name,is_active,deleted_at',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ])->where('tenant_id', '=', $tenantId)->findOrFail($recipeId);
@@ -258,7 +261,11 @@ class RecipeRepository
                 $recipeCost = new RecipeCost();
                 $recipeCost->recipe_id = $recipe->id;
                 $recipeCost->cost_type_id = $recipeCostData['cost_type_id'];
-                $recipeCost->amount = round((float)$recipeCostData['amount'], 2);
+                $recipeCost->type = (int)($recipeCostData['type'] ?? ProductionOrderConstant::COST_PER_UNIT);
+                $recipeCost->supplier_id = $recipeCostData['supplier_id'] ?? null;
+                $recipeCost->amount = $recipeCost->type === ProductionOrderConstant::COST_SALARY
+                    ? 0
+                    : round((float)$recipeCostData['amount'], 2);
                 $recipeCost->position = $position;
                 $recipeCost->save();
             }

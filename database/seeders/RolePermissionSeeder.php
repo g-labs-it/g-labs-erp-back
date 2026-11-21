@@ -112,6 +112,27 @@ class RolePermissionSeeder extends Seeder
             'update production order status',
             'delete production order',
 
+            // Supplier Bill (bills for suppliers' production steps)
+            'view supplier bill',
+            'create supplier bill',
+            'edit supplier bill',
+            'delete supplier bill',
+            'create supplier bill payment',
+            'delete supplier bill payment',
+
+            // Expense (business expenses) and its categories
+            'view expense',
+            'create expense',
+            'edit expense',
+            'delete expense',
+            'view expense category',
+            'create expense category',
+            'edit expense category',
+            'delete expense category',
+
+            // Reports (profit, product profit, money out, stock value)
+            'view profit report',
+
             // Supplier
             'view supplier',
             'create supplier',
@@ -184,6 +205,23 @@ class RolePermissionSeeder extends Seeder
             'edit production order',
             'update production order status',
             'delete production order',
+
+            // Supplier Bill (bills for suppliers' production steps)
+            'view supplier bill',
+            'create supplier bill',
+            'edit supplier bill',
+            'delete supplier bill',
+            'create supplier bill payment',
+            'delete supplier bill payment',
+            'view expense',
+            'create expense',
+            'edit expense',
+            'delete expense',
+            'view expense category',
+            'create expense category',
+            'edit expense category',
+            'delete expense category',
+            'view profit report',
             'view cost type',
             'create cost type',
             'edit cost type',
@@ -248,6 +286,16 @@ class RolePermissionSeeder extends Seeder
             'create production order',
             'edit production order',
             'update production order status',
+            'view supplier bill',
+            'create supplier bill',
+            'edit supplier bill',
+            'create supplier bill payment',
+            'view expense',
+            'create expense',
+            'edit expense',
+            'view expense category',
+            'create expense category',
+            'edit expense category',
             'view cost type',
             'create cost type',
             'edit cost type',

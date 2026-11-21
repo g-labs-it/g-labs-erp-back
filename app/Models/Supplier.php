@@ -125,6 +125,28 @@ class Supplier extends Model
 
     /**
      *
+     * Summary: Get the production steps this supplier does for the tenant
+     *
+     * @return HasMany
+     */
+    public function productionOrderCosts(): HasMany
+    {
+        return $this->hasMany(ProductionOrderCost::class);
+    }
+
+    /**
+     *
+     * Summary: Get the bills made for this supplier's production steps
+     *
+     * @return HasMany
+     */
+    public function supplierBills(): HasMany
+    {
+        return $this->hasMany(SupplierBill::class);
+    }
+
+    /**
+     *
      * Summary: Get the user who created this supplier
      *
      * @return BelongsTo

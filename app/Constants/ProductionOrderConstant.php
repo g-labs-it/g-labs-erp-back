@@ -66,9 +66,49 @@ class ProductionOrderConstant
     // extra cost is one amount for this batch only
     const int COST_PER_UNIT = 1;
     const int COST_EXTRA = 2;
+    // An in-house step done by salaried staff: tracked, but no product cost (the salary is a
+    // monthly business expense)
+    const int COST_SALARY = 3;
 
     const array COST_KINDS = [
         self::COST_PER_UNIT => 'Per Unit',
-        self::COST_EXTRA => 'Extra',
+        self::COST_EXTRA => 'Per Batch',
+        self::COST_SALARY => 'Salary',
+    ];
+
+    // One-off costs of a production order besides its steps (transport, a courier)
+    const int MAX_EXTRA_COSTS = 20;
+
+    // For the list filter: made entirely in-house, or with at least one step done by a supplier
+    // (a supplier can do one step, such as printing, or make the whole product)
+    const int METHOD_IN_HOUSE = 1;
+    const int METHOD_OUTSOURCED = 2;
+
+    const array METHODS = [
+        self::METHOD_IN_HOUSE => 'In-house',
+        self::METHOD_OUTSOURCED => 'Outsourced',
+    ];
+
+    // Statuses in which finished products can be received (or a receipt deleted). Receiving the
+    // last of the quantity completes the order
+    const array RECEIVABLE_STATUSES = [
+        self::STATUS_IN_PROGRESS,
+    ];
+
+    // Statuses in which unused raw materials can be returned (also after the last delivery)
+    const array MATERIAL_RETURN_STATUSES = [
+        self::STATUS_IN_PROGRESS,
+        self::STATUS_COMPLETED,
+    ];
+
+    // Statuses in which a step can be marked done (or undone)
+    const array STEP_STATUSES = [
+        self::STATUS_IN_PROGRESS,
+    ];
+
+    // Statuses whose suppliers' done steps are owed and can be put on a supplier bill
+    const array BILLABLE_STATUSES = [
+        self::STATUS_IN_PROGRESS,
+        self::STATUS_COMPLETED,
     ];
 }
