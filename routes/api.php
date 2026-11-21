@@ -9,6 +9,7 @@ use App\Http\Controllers\V1\ActivityLog\ActivityLogController;
 use App\Http\Controllers\V1\Tenant\TenantController;
 use App\Http\Controllers\V1\TenantSetting\TenantSettingController;
 use App\Http\Controllers\V1\TenantIntegration\TenantIntegrationController;
+use App\Http\Controllers\V1\Dashboard\DashboardController;
 use App\Http\Controllers\V1\Customer\CustomerController;
 use App\Http\Controllers\V1\ProductCategory\ProductCategoryController;
 use App\Http\Controllers\V1\Product\ProductController;
@@ -275,6 +276,8 @@ Route::prefix('v1')->group(function () {
         Route::put('{expenseId}', [ExpenseController::class, 'update']);
         Route::delete('{expenseId}', [ExpenseController::class, 'destroy']);
     });
+
+    Route::get('dashboard', [DashboardController::class, 'index'])->middleware('auth:sanctum');
 
     Route::prefix('reports')->middleware('auth:sanctum')->group(function () {
         Route::get('profit', [ReportController::class, 'profit']);
