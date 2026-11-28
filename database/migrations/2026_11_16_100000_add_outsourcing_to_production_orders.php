@@ -1,6 +1,5 @@
 <?php
 
-use App\Constants\CostTypeConstant;
 use App\Constants\ProductionOrderConstant;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
@@ -15,12 +14,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('cost_types', function (Blueprint $table) {
-            $table->tinyInteger('kind')->default(CostTypeConstant::KIND_STEP)->after('name');
+            $table->tinyInteger('kind')->default(1)->after('name'); // 1 = production step, 2 = other cost
         });
 
         DB::table('cost_types')
             ->where('name', 'LIKE', '%transport%')
-            ->update(['kind' => CostTypeConstant::KIND_OTHER]);
+            ->update(['kind' => 2]);
 
         Schema::table('production_orders', function (Blueprint $table) {
             $table->decimal('received_quantity', 14, 3)->default(0)->after('quantity');
