@@ -17,7 +17,7 @@ use Spatie\Activitylog\Support\LogOptions;
     'tenant_id',
     'code',
     'name',
-    'category',
+    'raw_material_category_id',
     'unit',
     'stock_quantity',
     'average_cost',
@@ -41,6 +41,7 @@ class RawMaterial extends Model
     {
         return [
             'tenant_id' => 'integer',
+            'raw_material_category_id' => 'integer',
             'stock_quantity' => 'decimal:3',
             'average_cost' => 'decimal:4',
             'reorder_level' => 'decimal:3',
@@ -86,7 +87,7 @@ class RawMaterial extends Model
     public function getActivitylogOptions(): LogOptions
     {
         return LogOptions::defaults()
-            ->logOnly(['code', 'name', 'category', 'unit', 'reorder_level', 'remarks', 'is_active'])
+            ->logOnly(['code', 'name', 'raw_material_category_id', 'unit', 'reorder_level', 'remarks', 'is_active'])
             ->logOnlyDirty()
             ->dontLogEmptyChanges()
             ->useLogName('raw material');
@@ -113,6 +114,17 @@ class RawMaterial extends Model
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Tenant::class);
+    }
+
+    /**
+     *
+     * Summary: Get the category of this raw material, deleted ones included
+     *
+     * @return BelongsTo
+     */
+    public function rawMaterialCategory(): BelongsTo
+    {
+        return $this->belongsTo(RawMaterialCategory::class)->withTrashed();
     }
 
     /**

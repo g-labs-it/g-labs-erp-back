@@ -26,6 +26,7 @@ use App\Http\Controllers\V1\Supplier\SupplierController;
 use App\Http\Controllers\V1\Purchase\PurchaseController;
 use App\Http\Controllers\V1\PurchasePayment\PurchasePaymentController;
 use App\Http\Controllers\V1\RawMaterial\RawMaterialController;
+use App\Http\Controllers\V1\RawMaterialCategory\RawMaterialCategoryController;
 use App\Http\Controllers\V1\RawMaterialMovement\RawMaterialMovementController;
 use App\Http\Controllers\V1\PurchaseAttachment\PurchaseAttachmentController;
 use App\Http\Controllers\V1\Recipe\RecipeController;
@@ -194,6 +195,14 @@ Route::prefix('v1')->group(function () {
         Route::post('{purchaseId}/attachments', [PurchaseAttachmentController::class, 'store']);
         Route::get('{purchaseId}/attachments/{purchaseAttachmentId}', [PurchaseAttachmentController::class, 'show']);
         Route::delete('{purchaseId}/attachments/{purchaseAttachmentId}', [PurchaseAttachmentController::class, 'destroy']);
+    });
+
+    Route::prefix('raw-material-categories')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [RawMaterialCategoryController::class, 'index']);
+        Route::get('{rawMaterialCategoryId}', [RawMaterialCategoryController::class, 'show']);
+        Route::post('/', [RawMaterialCategoryController::class, 'store']);
+        Route::put('{rawMaterialCategoryId}', [RawMaterialCategoryController::class, 'update']);
+        Route::delete('{rawMaterialCategoryId}', [RawMaterialCategoryController::class, 'destroy']);
     });
 
     Route::prefix('raw-materials')->middleware('auth:sanctum')->group(function () {

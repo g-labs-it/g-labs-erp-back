@@ -28,7 +28,7 @@ class StoreRawMaterialRequest extends BaseRequest
                     ->whereNull('deleted_at')
                     ->ignore($this->route('rawMaterialId')),
             ],
-            'category' => ['nullable', 'string', 'max:100'],
+            'raw_material_category_id' => ['nullable', 'integer'],
             'unit' => ['required', 'string', Rule::in(ProductConstant::UNITS)],
             'reorder_level' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
             'opening_stock' => ['nullable', 'numeric', 'min:0', 'max:9999999'],
