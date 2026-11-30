@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'type',
     'description',
     'unit_amount',
+    'quantity',
     'amount',
     'done_quantity',
     'done_date',
@@ -39,6 +40,7 @@ class ProductionOrderCost extends Model
             'supplier_id' => 'integer',
             'type' => 'integer',
             'unit_amount' => 'decimal:2',
+            'quantity' => 'decimal:3',
             'amount' => 'decimal:2',
             'done_quantity' => 'decimal:3',
             'done_date' => 'date:Y-m-d',
@@ -115,6 +117,19 @@ class ProductionOrderCost extends Model
         return $this->supplier_id && $this->done_date !== null
             ? round((float)$this->owed_amount, 2)
             : round((float)$this->amount, 2);
+    }
+
+    /**
+     *
+     * Summary: How many units a per-unit line covers: its own quantity when the step is split,
+     * otherwise the whole batch
+     *
+     * @param float $batchQuantity
+     * @return float
+     */
+    public function unitsCovered(float $batchQuantity): float
+    {
+        return $this->quantity !== null ? round((float)$this->quantity, 3) : round($batchQuantity, 3);
     }
 
     /**
