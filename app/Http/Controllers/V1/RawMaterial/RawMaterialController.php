@@ -51,7 +51,7 @@ class RawMaterialController extends Controller implements HasMiddleware
     public function index(Request $request): JsonResponse
     {
         try {
-            $search = $request->only(['search', 'category', 'low_stock', 'is_active']);
+            $search = $request->only(['search', 'raw_material_category_id', 'low_stock', 'is_active']);
             $perPage = $request->input('per_page') ?? null;
 
             $rawMaterials = $this->rawMaterialService->index($search, $perPage);

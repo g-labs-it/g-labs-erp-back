@@ -2,12 +2,14 @@
 
 namespace App\Services\RawMaterial;
 
+use App\Constants\RawMaterialCategoryConstant;
 use App\Constants\RawMaterialConstant;
 use App\Constants\RawMaterialMovementConstant;
 use App\Helpers\ApiExceptionHelper;
 use App\Helpers\TenantContextHelper;
 use App\Models\RawMaterial;
 use App\Repositories\RawMaterial\RawMaterialRepository;
+use App\Repositories\RawMaterialCategory\RawMaterialCategoryRepository;
 use App\Repositories\Recipe\RecipeRepository;
 use App\Services\RawMaterialMovement\RawMaterialMovementService;
 use Exception;
@@ -23,21 +25,25 @@ class RawMaterialService
     protected RawMaterialRepository $rawMaterialRepository;
     protected RawMaterialMovementService $rawMaterialMovementService;
     protected RecipeRepository $recipeRepository;
+    protected RawMaterialCategoryRepository $rawMaterialCategoryRepository;
 
     /**
      * @param RawMaterialRepository $rawMaterialRepository
      * @param RawMaterialMovementService $rawMaterialMovementService
      * @param RecipeRepository $recipeRepository
+     * @param RawMaterialCategoryRepository $rawMaterialCategoryRepository
      */
     public function __construct(
-        RawMaterialRepository      $rawMaterialRepository,
-        RawMaterialMovementService $rawMaterialMovementService,
-        RecipeRepository           $recipeRepository
+        RawMaterialRepository         $rawMaterialRepository,
+        RawMaterialMovementService    $rawMaterialMovementService,
+        RecipeRepository              $recipeRepository,
+        RawMaterialCategoryRepository $rawMaterialCategoryRepository
     )
     {
         $this->rawMaterialRepository = $rawMaterialRepository;
         $this->rawMaterialMovementService = $rawMaterialMovementService;
         $this->recipeRepository = $recipeRepository;
+        $this->rawMaterialCategoryRepository = $rawMaterialCategoryRepository;
     }
 
     /**
@@ -110,6 +116,12 @@ class RawMaterialService
             $rawMaterialData['is_active'] = $rawMaterialData['is_active'] ?? RawMaterialConstant::ACTIVE;
             $rawMaterialData['created_by'] = Auth::id() ?? null;
 
+            $this->ensureCategory(
+                tenantId: $rawMaterialData['tenant_id'],
+                rawMaterialCategoryId: $rawMaterialData['raw_material_category_id'] ?? null,
+                currentCategoryId: null
+            );
+
             $rawMaterial = $this->rawMaterialRepository->store($rawMaterialData);
 
             if (!empty($rawMaterialData['opening_stock']) && (float)$rawMaterialData['opening_stock'] > 0) {
@@ -156,6 +168,14 @@ class RawMaterialService
             );
 
             $rawMaterialData['updated_by'] = Auth::id() ?? null;
+
+            if (array_key_exists('raw_material_category_id', $rawMaterialData)) {
+                $this->ensureCategory(
+                    tenantId: $rawMaterial->tenant_id,
+                    rawMaterialCategoryId: $rawMaterialData['raw_material_category_id'],
+                    currentCategoryId: $rawMaterial->raw_material_category_id
+                );
+            }
 
             return $this->rawMaterialRepository->update($rawMaterial, $rawMaterialData);
 
@@ -216,6 +236,48 @@ class RawMaterialService
             );
 
             throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: A chosen category must be the tenant's and not deleted, and active unless the raw
+     * material already has it; no category is fine
+     *
+     * @param int $tenantId
+     * @param int|null $rawMaterialCategoryId
+     * @param int|null $currentCategoryId
+     * @return void
+     * @throws Exception
+     */
+    private function ensureCategory(int $tenantId, int|null $rawMaterialCategoryId, int|null $currentCategoryId): void
+    {
+        if ($rawMaterialCategoryId === null) {
+            return;
+        }
+
+        $rawMaterialCategory = $this->rawMaterialCategoryRepository->findWithTrashed(
+            tenantId: $tenantId,
+            rawMaterialCategoryId: $rawMaterialCategoryId
+        );
+
+        if (!$rawMaterialCategory) {
+            throw ValidationException::withMessages([
+                'raw_material_category_id' => 'Select a category from the list.',
+            ]);
+        }
+
+        if ($rawMaterialCategory->trashed()) {
+            throw ValidationException::withMessages([
+                'raw_material_category_id' => $rawMaterialCategory->name . ' has been deleted. Choose another category.',
+            ]);
+        }
+
+        if ($rawMaterialCategory->is_active !== RawMaterialCategoryConstant::ACTIVE
+            && $rawMaterialCategory->id !== $currentCategoryId) {
+            throw ValidationException::withMessages([
+                'raw_material_category_id' => $rawMaterialCategory->name . ' is inactive. Choose another category.',
+            ]);
         }
     }
 }
