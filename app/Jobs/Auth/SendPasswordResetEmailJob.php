@@ -41,8 +41,8 @@ class SendPasswordResetEmailJob implements ShouldQueue
     {
         try {
             Mail::to($this->email)->send(new PasswordResetMail(
-                resetToken: $this->resetToken,
-                userName: $this->userName,
+                $this->resetToken,
+                $this->userName,
             ));
 
             Log::info('Password reset email sent successfully to', [

@@ -65,8 +65,8 @@ class CostTypeService
     {
         try {
             return $this->costTypeRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                costTypeId: $costTypeId
+                TenantContextHelper::requireTenantId(),
+                $costTypeId
             );
 
         } catch (Exception $exception) {
@@ -120,8 +120,8 @@ class CostTypeService
     {
         try {
             $costType = $this->costTypeRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                costTypeId: $costTypeId
+                TenantContextHelper::requireTenantId(),
+                $costTypeId
             );
 
             $costTypeData['name'] = trim($costTypeData['name']);
@@ -152,8 +152,8 @@ class CostTypeService
     {
         try {
             $costType = $this->costTypeRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                costTypeId: $costTypeId
+                TenantContextHelper::requireTenantId(),
+                $costTypeId
             );
 
             $recipeCount = $this->costTypeRepository->countRecipesUsing($costType->id);
@@ -194,8 +194,8 @@ class CostTypeService
         $costLines = array_values($costLines);
 
         $costTypes = $this->costTypeRepository->findMany(
-            tenantId: $tenantId,
-            costTypeIds: array_column($costLines, 'cost_type_id')
+            $tenantId,
+            array_column($costLines, 'cost_type_id')
         )->keyBy('id');
 
         foreach ($costLines as $index => $costLineData) {

@@ -114,8 +114,8 @@ class OrderService
     {
         try {
             $order = $this->orderRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             $order->load([
@@ -170,18 +170,18 @@ class OrderService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $orderItems = $this->buildItems(
-                tenantId: $tenantId,
-                orderItems: $orderData['order_items'],
-                existingItems: new Collection()
+                $tenantId,
+                $orderData['order_items'],
+                new Collection()
             );
 
             $orderData = $this->resolveCustomer($orderData);
             $orderData = $this->normalizeDelivery($orderData);
             $orderData = array_merge($orderData, $this->calculateTotals(
-                orderData: $orderData,
-                orderItems: $orderItems,
-                paidAmount: round((float)($orderData['paid_amount'] ?? 0), 2),
-                overpaidMessage: 'The advance can\'t be more than the order total.'
+                $orderData,
+                $orderItems,
+                round((float)($orderData['paid_amount'] ?? 0), 2),
+                'The advance can\'t be more than the order total.'
             ));
             $orderData['tenant_id'] = $tenantId;
             $orderData['status'] = $orderData['status'] ?? OrderConstant::STATUS_CONFIRMED;
@@ -194,8 +194,8 @@ class OrderService
             $order = $this->orderRepository->store($orderData);
 
             $this->customizationService->saveLines(
-                savedItems: $this->orderRepository->syncOrderItems($order, $orderItems),
-                itemsData: $orderItems
+                $this->orderRepository->syncOrderItems($order, $orderItems),
+                $orderItems
             );
 
             if ($order->paid_amount > 0) {
@@ -215,8 +215,8 @@ class OrderService
 
             if (!empty($orderData['quotation_id'])) {
                 $quotation = $this->quotationService->markConverted(
-                    quotationId: (int)$orderData['quotation_id'],
-                    order: $order
+                    (int)$orderData['quotation_id'],
+                    $order
                 );
             }
 
@@ -230,10 +230,10 @@ class OrderService
 
             if (in_array($order->status, OrderConstant::STOCK_HOLDING_STATUSES, true)) {
                 $this->moveStock(
-                    order: $order,
-                    quantities: $this->quantitiesByVariant($orderItems, -1),
-                    orderItems: $orderItems,
-                    remarks: 'Order ' . $order->code
+                    $order,
+                    $this->quantitiesByVariant($orderItems, -1),
+                    $orderItems,
+                    'Order ' . $order->code
                 );
             }
 
@@ -266,8 +266,8 @@ class OrderService
             DB::beginTransaction();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             if (!in_array($order->status, OrderConstant::EDITABLE_STATUSES, true)) {
@@ -287,9 +287,9 @@ class OrderService
             $existingItems = $this->orderRepository->itemsFor($order->id)->keyBy('id');
 
             $orderItems = $this->buildItems(
-                tenantId: $order->tenant_id,
-                orderItems: $orderData['order_items'],
-                existingItems: $existingItems
+                $order->tenant_id,
+                $orderData['order_items'],
+                $existingItems
             );
 
             $paidAmount = $this->orderPaymentRepository->totalFor($order->id);
@@ -297,10 +297,10 @@ class OrderService
             $orderData = $this->resolveCustomer($orderData);
             $orderData = $this->normalizeDelivery($orderData);
             $orderData = array_merge($orderData, $this->calculateTotals(
-                orderData: $orderData,
-                orderItems: $orderItems,
-                paidAmount: $paidAmount,
-                overpaidMessage: 'Rs. ' . number_format($paidAmount, 2) . ' is already paid for this order, '
+                $orderData,
+                $orderItems,
+                $paidAmount,
+                'Rs. ' . number_format($paidAmount, 2) . ' is already paid for this order, '
                 . 'more than the new total. Delete a payment first.'
             ));
             $orderData['updated_by'] = Auth::id() ?? null;
@@ -308,8 +308,8 @@ class OrderService
             $order = $this->orderRepository->update($order, $orderData);
 
             $this->customizationService->saveLines(
-                savedItems: $this->orderRepository->syncOrderItems($order, $orderItems),
-                itemsData: $orderItems
+                $this->orderRepository->syncOrderItems($order, $orderItems),
+                $orderItems
             );
 
             if (in_array($order->status, OrderConstant::STOCK_HOLDING_STATUSES, true)) {
@@ -322,10 +322,10 @@ class OrderService
                 }
 
                 $this->moveStock(
-                    order: $order,
-                    quantities: $quantities,
-                    orderItems: $orderItems,
-                    remarks: 'Order ' . $order->code . ' edited'
+                    $order,
+                    $quantities,
+                    $orderItems,
+                    'Order ' . $order->code . ' edited'
                 );
             }
 
@@ -357,8 +357,8 @@ class OrderService
             DB::beginTransaction();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             if (!in_array($order->status, OrderConstant::DELETABLE_STATUSES, true)) {
@@ -412,8 +412,8 @@ class OrderService
             DB::beginTransaction();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             $fromStatus = $order->status;
@@ -444,10 +444,10 @@ class OrderService
                 $orderItems = $this->orderRepository->itemsFor($order->id)->toArray();
 
                 $this->moveStock(
-                    order: $order,
-                    quantities: $this->quantitiesByVariant($orderItems, $holdsStock ? -1 : 1),
-                    orderItems: $orderItems,
-                    remarks: 'Order ' . $order->code . ' ' . strtolower(OrderConstant::STATUSES[$toStatus])
+                    $order,
+                    $this->quantitiesByVariant($orderItems, $holdsStock ? -1 : 1),
+                    $orderItems,
+                    'Order ' . $order->code . ' ' . strtolower(OrderConstant::STATUSES[$toStatus])
                 );
             }
 
@@ -527,8 +527,8 @@ class OrderService
     private function buildDeliveryOptions(int $tenantId): array
     {
         $fardarIntegration = $this->tenantIntegrationRepository->findActiveByProvider(
-            tenantId: $tenantId,
-            provider: TenantIntegrationConstant::PROVIDER_FARDAR
+            $tenantId,
+            TenantIntegrationConstant::PROVIDER_FARDAR
         );
 
         $fardarSettings = $fardarIntegration?->settings ?? [];
@@ -540,12 +540,12 @@ class OrderService
                 'is_courier' => true,
                 'is_connected' => $fardarIntegration !== null,
                 'first_kg_fee' => $this->feeSetting(
-                    value: $fardarSettings['first_kg_fee'] ?? null,
-                    default: TenantIntegrationConstant::FARDAR_DEFAULT_FIRST_KG_FEE
+                    $fardarSettings['first_kg_fee'] ?? null,
+                    TenantIntegrationConstant::FARDAR_DEFAULT_FIRST_KG_FEE
                 ),
                 'additional_kg_fee' => $this->feeSetting(
-                    value: $fardarSettings['additional_kg_fee'] ?? null,
-                    default: TenantIntegrationConstant::FARDAR_DEFAULT_ADDITIONAL_KG_FEE
+                    $fardarSettings['additional_kg_fee'] ?? null,
+                    TenantIntegrationConstant::FARDAR_DEFAULT_ADDITIONAL_KG_FEE
                 ),
             ],
             [
@@ -625,8 +625,8 @@ class OrderService
         $orderItems = array_values($orderItems);
 
         $productVariants = $this->productVariantRepository->findMany(
-            tenantId: $tenantId,
-            productVariantIds: array_column($orderItems, 'product_variant_id')
+            $tenantId,
+            array_column($orderItems, 'product_variant_id')
         )->keyBy('id');
 
         $rows = [];
@@ -664,21 +664,21 @@ class OrderService
             $discountValue = round((float)($orderItemData['discount_value'] ?? 0), 2);
 
             $customizationLines = $this->customizationService->buildLines(
-                tenantId: $tenantId,
-                customizationLines: $orderItemData['customizations'] ?? [],
-                itemQuantity: $quantity,
-                existingLines: $existingItem ? $existingItem->customizations->keyBy('id') : new Collection(),
-                field: 'order_items.' . $index . '.customizations'
+                $tenantId,
+                $orderItemData['customizations'] ?? [],
+                $quantity,
+                $existingItem ? $existingItem->customizations->keyBy('id') : new Collection(),
+                'order_items.' . $index . '.customizations'
             );
 
             $grossTotal = round($unitPrice * $quantity + $customizationLines['total'], 2);
 
             $discount = $this->discountAmount(
-                discountType: $discountType,
-                discountValue: $discountValue,
-                baseAmount: $grossTotal,
-                field: 'order_items.' . $index . '.discount_value',
-                limitMessage: 'The discount can\'t be more than the line total.'
+                $discountType,
+                $discountValue,
+                $grossTotal,
+                'order_items.' . $index . '.discount_value',
+                'The discount can\'t be more than the line total.'
             );
 
             $rows[] = [
@@ -730,11 +730,11 @@ class OrderService
         $deliveryFee = round((float)($orderData['delivery_fee'] ?? 0), 2);
 
         $discount = $this->discountAmount(
-            discountType: $discountType,
-            discountValue: $discountValue,
-            baseAmount: $subtotal,
-            field: 'discount_value',
-            limitMessage: 'The discount can\'t be more than the items total.'
+            $discountType,
+            $discountValue,
+            $subtotal,
+            'discount_value',
+            'The discount can\'t be more than the items total.'
         );
 
         $total = round($subtotal - $discount + $deliveryFee, 2);
@@ -892,8 +892,8 @@ class OrderService
             DB::beginTransaction();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             if (!in_array($order->delivery_method, OrderConstant::COURIER_DELIVERY_METHODS, true)) {
@@ -915,8 +915,8 @@ class OrderService
             }
 
             $integration = $this->tenantIntegrationRepository->findActiveByProvider(
-                tenantId: $order->tenant_id,
-                provider: TenantIntegrationConstant::PROVIDER_FARDAR
+                $order->tenant_id,
+                TenantIntegrationConstant::PROVIDER_FARDAR
             );
 
             if (!$integration || empty($integration->credentials['client_id']) ||
@@ -934,8 +934,8 @@ class OrderService
             }
 
             $waybill = $this->fardarCourierService->book(
-                credentials: $integration->credentials,
-                parcelData: $this->fardarParcelData($order)
+                $integration->credentials,
+                $this->fardarParcelData($order)
             );
 
             $order = $this->orderRepository->update($order, [

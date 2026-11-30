@@ -89,8 +89,8 @@ class RecipeService
     {
         try {
             return $this->recipeRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                recipeId: $recipeId
+                TenantContextHelper::requireTenantId(),
+                $recipeId
             );
 
         } catch (Exception $exception) {
@@ -119,26 +119,26 @@ class RecipeService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $this->ensureManufacturableVariant(
-                tenantId: $tenantId,
-                productVariantId: (int)$recipeData['product_variant_id']
+                $tenantId,
+                (int)$recipeData['product_variant_id']
             );
             $this->ensureRawMaterials(
-                tenantId: $tenantId,
-                recipeItems: $recipeData['recipe_items']
+                $tenantId,
+                $recipeData['recipe_items']
             );
             $this->ensureDistinctCosts($recipeData['recipe_costs'] ?? []);
 
             $this->costTypeService->ensureUsable(
-                tenantId: $tenantId,
-                costLines: $recipeData['recipe_costs'] ?? [],
-                field: 'recipe_costs'
+                $tenantId,
+                $recipeData['recipe_costs'] ?? [],
+                'recipe_costs'
             );
 
             $this->supplierService->ensureStepSuppliers(
-                tenantId: $tenantId,
-                costLines: $recipeData['recipe_costs'] ?? [],
-                field: 'recipe_costs',
-                currentSupplierIds: []
+                $tenantId,
+                $recipeData['recipe_costs'] ?? [],
+                'recipe_costs',
+                []
             );
 
             $recipeData['tenant_id'] = $tenantId;
@@ -153,8 +153,8 @@ class RecipeService
             DB::commit();
 
             return $this->recipeRepository->show(
-                tenantId: $tenantId,
-                recipeId: $recipe->id
+                $tenantId,
+                $recipe->id
             );
 
         } catch (Exception $exception) {
@@ -184,33 +184,33 @@ class RecipeService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $recipe = $this->recipeRepository->show(
-                tenantId: $tenantId,
-                recipeId: $recipeId
+                $tenantId,
+                $recipeId
             );
 
             if ((int)$recipeData['product_variant_id'] !== $recipe->product_variant_id) {
                 $this->ensureManufacturableVariant(
-                    tenantId: $tenantId,
-                    productVariantId: (int)$recipeData['product_variant_id']
+                    $tenantId,
+                    (int)$recipeData['product_variant_id']
                 );
             }
             $this->ensureRawMaterials(
-                tenantId: $tenantId,
-                recipeItems: $recipeData['recipe_items']
+                $tenantId,
+                $recipeData['recipe_items']
             );
             $this->ensureDistinctCosts($recipeData['recipe_costs'] ?? []);
 
             $this->costTypeService->ensureUsable(
-                tenantId: $tenantId,
-                costLines: $recipeData['recipe_costs'] ?? [],
-                field: 'recipe_costs'
+                $tenantId,
+                $recipeData['recipe_costs'] ?? [],
+                'recipe_costs'
             );
 
             $this->supplierService->ensureStepSuppliers(
-                tenantId: $tenantId,
-                costLines: $recipeData['recipe_costs'] ?? [],
-                field: 'recipe_costs',
-                currentSupplierIds: $recipe->costs()->pluck('supplier_id')->filter()->unique()->values()->all()
+                $tenantId,
+                $recipeData['recipe_costs'] ?? [],
+                'recipe_costs',
+                $recipe->costs()->pluck('supplier_id')->filter()->unique()->values()->all()
             );
 
             $recipeData['updated_by'] = Auth::id() ?? null;
@@ -222,8 +222,8 @@ class RecipeService
             DB::commit();
 
             return $this->recipeRepository->show(
-                tenantId: $tenantId,
-                recipeId: $recipe->id
+                $tenantId,
+                $recipe->id
             );
 
         } catch (Exception $exception) {
@@ -248,8 +248,8 @@ class RecipeService
     {
         try {
             $recipe = $this->recipeRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                recipeId: $recipeId
+                TenantContextHelper::requireTenantId(),
+                $recipeId
             );
 
             return $this->recipeRepository->destroy($recipe);
@@ -277,8 +277,8 @@ class RecipeService
     private function ensureManufacturableVariant(int $tenantId, int $productVariantId): void
     {
         $productVariant = $this->productVariantRepository->findMany(
-            tenantId: $tenantId,
-            productVariantIds: [$productVariantId]
+            $tenantId,
+            [$productVariantId]
         )->first();
 
         if (!$productVariant || $productVariant->trashed() || !$productVariant->product
@@ -310,8 +310,8 @@ class RecipeService
         $recipeItems = array_values($recipeItems);
 
         $rawMaterials = $this->rawMaterialRepository->findMany(
-            tenantId: $tenantId,
-            rawMaterialIds: array_column($recipeItems, 'raw_material_id')
+            $tenantId,
+            array_column($recipeItems, 'raw_material_id')
         )->keyBy('id');
 
         foreach ($recipeItems as $index => $recipeItemData) {

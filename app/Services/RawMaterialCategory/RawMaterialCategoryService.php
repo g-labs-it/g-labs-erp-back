@@ -64,8 +64,8 @@ class RawMaterialCategoryService
     {
         try {
             return $this->rawMaterialCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                rawMaterialCategoryId: $rawMaterialCategoryId
+                TenantContextHelper::requireTenantId(),
+                $rawMaterialCategoryId
             );
 
         } catch (Exception $exception) {
@@ -120,8 +120,8 @@ class RawMaterialCategoryService
     {
         try {
             $rawMaterialCategory = $this->rawMaterialCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                rawMaterialCategoryId: $rawMaterialCategoryId
+                TenantContextHelper::requireTenantId(),
+                $rawMaterialCategoryId
             );
 
             $rawMaterialCategoryData['name'] = trim($rawMaterialCategoryData['name']);
@@ -151,8 +151,8 @@ class RawMaterialCategoryService
     {
         try {
             $rawMaterialCategory = $this->rawMaterialCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                rawMaterialCategoryId: $rawMaterialCategoryId
+                TenantContextHelper::requireTenantId(),
+                $rawMaterialCategoryId
             );
 
             $rawMaterialCount = $this->rawMaterialCategoryRepository->countRawMaterialsUsing($rawMaterialCategory->id);

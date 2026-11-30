@@ -71,8 +71,8 @@ class ExpenseService
     {
         try {
             return $this->expenseRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                expenseId: $expenseId
+                TenantContextHelper::requireTenantId(),
+                $expenseId
             );
 
         } catch (Exception $exception) {
@@ -99,9 +99,9 @@ class ExpenseService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $this->ensureCategory(
-                tenantId: $tenantId,
-                expenseCategoryId: (int)$expenseData['expense_category_id'],
-                currentCategoryId: null
+                $tenantId,
+                (int)$expenseData['expense_category_id'],
+                null
             );
 
             $expenseData['tenant_id'] = $tenantId;
@@ -111,8 +111,8 @@ class ExpenseService
             $expense = $this->expenseRepository->store($expenseData);
 
             return $this->expenseRepository->show(
-                tenantId: $tenantId,
-                expenseId: $expense->id
+                $tenantId,
+                $expense->id
             );
 
         } catch (Exception $exception) {
@@ -140,14 +140,14 @@ class ExpenseService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $expense = $this->expenseRepository->show(
-                tenantId: $tenantId,
-                expenseId: $expenseId
+                $tenantId,
+                $expenseId
             );
 
             $this->ensureCategory(
-                tenantId: $tenantId,
-                expenseCategoryId: (int)$expenseData['expense_category_id'],
-                currentCategoryId: $expense->expense_category_id
+                $tenantId,
+                (int)$expenseData['expense_category_id'],
+                $expense->expense_category_id
             );
 
             $expenseData['amount'] = round((float)$expenseData['amount'], 2);
@@ -156,8 +156,8 @@ class ExpenseService
             $this->expenseRepository->update($expense, $expenseData);
 
             return $this->expenseRepository->show(
-                tenantId: $tenantId,
-                expenseId: $expense->id
+                $tenantId,
+                $expense->id
             );
 
         } catch (Exception $exception) {
@@ -182,8 +182,8 @@ class ExpenseService
     {
         try {
             $expense = $this->expenseRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                expenseId: $expenseId
+                TenantContextHelper::requireTenantId(),
+                $expenseId
             );
 
             return $this->expenseRepository->destroy($expense);
@@ -238,8 +238,8 @@ class ExpenseService
     private function ensureCategory(int $tenantId, int $expenseCategoryId, int|null $currentCategoryId): void
     {
         $expenseCategory = $this->expenseCategoryRepository->findMany(
-            tenantId: $tenantId,
-            expenseCategoryIds: [$expenseCategoryId]
+            $tenantId,
+            [$expenseCategoryId]
         )->first();
 
         if (!$expenseCategory) {

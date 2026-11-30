@@ -48,8 +48,8 @@ class OrderPaymentService
             DB::beginTransaction();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             if (in_array($order->status, OrderConstant::PAYMENT_CLOSED_STATUSES, true)) {
@@ -118,16 +118,16 @@ class OrderPaymentService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: $tenantId,
-                orderId: $orderId
+                $tenantId,
+                $orderId
             );
 
             $this->ensureNotBookedForCod($order);
 
             $orderPayment = $this->orderPaymentRepository->show(
-                tenantId: $tenantId,
-                orderId: $order->id,
-                orderPaymentId: $orderPaymentId
+                $tenantId,
+                $order->id,
+                $orderPaymentId
             );
 
             $deleted = $this->orderPaymentRepository->destroy($orderPayment);

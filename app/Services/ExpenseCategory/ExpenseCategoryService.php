@@ -64,8 +64,8 @@ class ExpenseCategoryService
     {
         try {
             return $this->expenseCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                expenseCategoryId: $expenseCategoryId
+                TenantContextHelper::requireTenantId(),
+                $expenseCategoryId
             );
 
         } catch (Exception $exception) {
@@ -119,8 +119,8 @@ class ExpenseCategoryService
     {
         try {
             $expenseCategory = $this->expenseCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                expenseCategoryId: $expenseCategoryId
+                TenantContextHelper::requireTenantId(),
+                $expenseCategoryId
             );
 
             $expenseCategoryData['name'] = trim($expenseCategoryData['name']);
@@ -151,8 +151,8 @@ class ExpenseCategoryService
     {
         try {
             $expenseCategory = $this->expenseCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                expenseCategoryId: $expenseCategoryId
+                TenantContextHelper::requireTenantId(),
+                $expenseCategoryId
             );
 
             $expenseCount = $this->expenseCategoryRepository->countExpensesUsing($expenseCategory->id);

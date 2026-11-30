@@ -118,8 +118,8 @@ class InvoiceController extends Controller implements HasMiddleware
     {
         try {
             $invoicePdf = $this->invoiceService->pdf(
-                invoiceId: $invoiceId,
-                combineCustomizations: $request->boolean('combine')
+                $invoiceId,
+                $request->boolean('combine')
             );
 
             $disposition = $request->boolean('download') ? 'attachment' : 'inline';

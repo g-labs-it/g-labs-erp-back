@@ -49,8 +49,8 @@ class SupplierBillPaymentService
             DB::beginTransaction();
 
             $supplierBill = $this->supplierBillRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierBillId: $supplierBillId
+                TenantContextHelper::requireTenantId(),
+                $supplierBillId
             );
 
             if ($supplierBill->status !== SupplierBillConstant::STATUS_ACTIVE) {
@@ -117,14 +117,14 @@ class SupplierBillPaymentService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $supplierBill = $this->supplierBillRepository->showForUpdate(
-                tenantId: $tenantId,
-                supplierBillId: $supplierBillId
+                $tenantId,
+                $supplierBillId
             );
 
             $supplierBillPayment = $this->supplierBillPaymentRepository->show(
-                tenantId: $tenantId,
-                supplierBillId: $supplierBill->id,
-                supplierBillPaymentId: $supplierBillPaymentId
+                $tenantId,
+                $supplierBill->id,
+                $supplierBillPaymentId
             );
 
             $deleted = $this->supplierBillPaymentRepository->destroy($supplierBillPayment);

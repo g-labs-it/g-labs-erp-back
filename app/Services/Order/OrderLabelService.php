@@ -52,8 +52,8 @@ class OrderLabelService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $orders = $this->orderRepository->labels(
-                tenantId: $tenantId,
-                orderIds: $orderIds
+                $tenantId,
+                $orderIds
             );
 
             if ($orders->isEmpty()) {

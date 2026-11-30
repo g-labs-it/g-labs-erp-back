@@ -50,8 +50,8 @@ class PurchasePaymentService
             DB::beginTransaction();
 
             $purchase = $this->purchaseRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                purchaseId: $purchaseId
+                TenantContextHelper::requireTenantId(),
+                $purchaseId
             );
 
             if (!in_array($purchase->status, PurchaseConstant::PAYABLE_STATUSES, true)) {
@@ -120,14 +120,14 @@ class PurchasePaymentService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $purchase = $this->purchaseRepository->showForUpdate(
-                tenantId: $tenantId,
-                purchaseId: $purchaseId
+                $tenantId,
+                $purchaseId
             );
 
             $purchasePayment = $this->purchasePaymentRepository->show(
-                tenantId: $tenantId,
-                purchaseId: $purchase->id,
-                purchasePaymentId: $purchasePaymentId
+                $tenantId,
+                $purchase->id,
+                $purchasePaymentId
             );
 
             $deleted = $this->purchasePaymentRepository->destroy($purchasePayment);

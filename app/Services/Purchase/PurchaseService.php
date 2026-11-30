@@ -93,8 +93,8 @@ class PurchaseService
     {
         try {
             $purchase = $this->purchaseRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                purchaseId: $purchaseId
+                TenantContextHelper::requireTenantId(),
+                $purchaseId
             );
 
             $purchase->load([
@@ -143,16 +143,16 @@ class PurchaseService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $purchaseItems = $this->buildItems(
-                tenantId: $tenantId,
-                purchaseItems: $purchaseData['purchase_items'],
-                existingItems: new Collection()
+                $tenantId,
+                $purchaseData['purchase_items'],
+                new Collection()
             );
 
             $status = (int)($purchaseData['status'] ?? PurchaseConstant::STATUS_DRAFT);
 
             $purchaseData = array_merge($purchaseData, $this->calculateTotals(
-                purchaseData: $purchaseData,
-                purchaseItems: $purchaseItems
+                $purchaseData,
+                $purchaseItems
             ));
             $purchaseData['tenant_id'] = $tenantId;
             $purchaseData['status'] = $status;
@@ -166,9 +166,9 @@ class PurchaseService
 
             if ($status === PurchaseConstant::STATUS_RECEIVED) {
                 $this->moveStock(
-                    purchase: $purchase,
-                    type: StockMovementConstant::TYPE_PURCHASE,
-                    errorKey: 'status'
+                    $purchase,
+                    StockMovementConstant::TYPE_PURCHASE,
+                    'status'
                 );
             }
 
@@ -201,8 +201,8 @@ class PurchaseService
             DB::beginTransaction();
 
             $purchase = $this->purchaseRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                purchaseId: $purchaseId
+                TenantContextHelper::requireTenantId(),
+                $purchaseId
             );
 
             if (!in_array($purchase->status, PurchaseConstant::EDITABLE_STATUSES, true)) {
@@ -212,14 +212,14 @@ class PurchaseService
             }
 
             $purchaseItems = $this->buildItems(
-                tenantId: $purchase->tenant_id,
-                purchaseItems: $purchaseData['purchase_items'],
-                existingItems: $this->purchaseRepository->itemsFor($purchase->id)->keyBy('id')
+                $purchase->tenant_id,
+                $purchaseData['purchase_items'],
+                $this->purchaseRepository->itemsFor($purchase->id)->keyBy('id')
             );
 
             $purchaseData = array_merge($purchaseData, $this->calculateTotals(
-                purchaseData: $purchaseData,
-                purchaseItems: $purchaseItems
+                $purchaseData,
+                $purchaseItems
             ));
 
             $paidAmount = round((float)$purchase->paid_amount, 2);
@@ -266,8 +266,8 @@ class PurchaseService
             DB::beginTransaction();
 
             $purchase = $this->purchaseRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                purchaseId: $purchaseId
+                TenantContextHelper::requireTenantId(),
+                $purchaseId
             );
 
             if (!in_array($purchase->status, PurchaseConstant::DELETABLE_STATUSES, true)) {
@@ -278,8 +278,8 @@ class PurchaseService
             }
 
             $this->ensureNoPayments(
-                purchase: $purchase,
-                action: 'deleted'
+                $purchase,
+                'deleted'
             );
 
             $deleted = $this->purchaseRepository->destroy($purchase);
@@ -315,8 +315,8 @@ class PurchaseService
             DB::beginTransaction();
 
             $purchase = $this->purchaseRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                purchaseId: $purchaseId
+                TenantContextHelper::requireTenantId(),
+                $purchaseId
             );
 
             $fromStatus = $purchase->status;
@@ -331,24 +331,24 @@ class PurchaseService
 
             if ($toStatus === PurchaseConstant::STATUS_CANCELLED) {
                 $this->ensureNoPayments(
-                    purchase: $purchase,
-                    action: 'cancelled'
+                    $purchase,
+                    'cancelled'
                 );
             }
 
             if ($toStatus === PurchaseConstant::STATUS_RECEIVED) {
                 $this->moveStock(
-                    purchase: $purchase,
-                    type: StockMovementConstant::TYPE_PURCHASE,
-                    errorKey: 'status'
+                    $purchase,
+                    StockMovementConstant::TYPE_PURCHASE,
+                    'status'
                 );
             }
 
             if ($fromStatus === PurchaseConstant::STATUS_RECEIVED && $toStatus === PurchaseConstant::STATUS_CANCELLED) {
                 $this->moveStock(
-                    purchase: $purchase,
-                    type: StockMovementConstant::TYPE_PURCHASE_RETURN,
-                    errorKey: 'status'
+                    $purchase,
+                    StockMovementConstant::TYPE_PURCHASE_RETURN,
+                    'status'
                 );
             }
 
@@ -417,8 +417,8 @@ class PurchaseService
 
             foreach ($purchaseItems as $purchaseItem) {
                 $this->purchaseRepository->updateItemLandedCost(
-                    purchaseItem: $purchaseItem,
-                    landedCost: $landedCosts[$purchaseItem->id]
+                    $purchaseItem,
+                    $landedCosts[$purchaseItem->id]
                 );
             }
         }
@@ -428,9 +428,9 @@ class PurchaseService
 
         foreach ($productItems as $purchaseItem) {
             $this->moveItemStock(
-                purchaseItem: $purchaseItem,
-                errorKey: $errorKey,
-                store: fn() => $this->stockMovementService->store([
+                $purchaseItem,
+                $errorKey,
+                fn() => $this->stockMovementService->store([
                     'product_variant_id' => $purchaseItem->product_variant_id,
                     'type' => $type,
                     'quantity' => $sign * (float)$purchaseItem->quantity,
@@ -444,9 +444,9 @@ class PurchaseService
 
         foreach ($rawMaterialItems as $purchaseItem) {
             $this->moveItemStock(
-                purchaseItem: $purchaseItem,
-                errorKey: $errorKey,
-                store: fn() => $this->rawMaterialMovementService->store([
+                $purchaseItem,
+                $errorKey,
+                fn() => $this->rawMaterialMovementService->store([
                     'raw_material_id' => $purchaseItem->raw_material_id,
                     'type' => $isReceiving
                         ? RawMaterialMovementConstant::TYPE_PURCHASE
@@ -541,13 +541,13 @@ class PurchaseService
         $purchaseItems = array_values($purchaseItems);
 
         $productVariants = $this->productVariantRepository->findMany(
-            tenantId: $tenantId,
-            productVariantIds: array_filter(array_column($purchaseItems, 'product_variant_id'))
+            $tenantId,
+            array_filter(array_column($purchaseItems, 'product_variant_id'))
         )->keyBy('id');
 
         $rawMaterials = $this->rawMaterialRepository->findMany(
-            tenantId: $tenantId,
-            rawMaterialIds: array_filter(array_column($purchaseItems, 'raw_material_id'))
+            $tenantId,
+            array_filter(array_column($purchaseItems, 'raw_material_id'))
         )->keyBy('id');
 
         $rows = [];

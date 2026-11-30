@@ -52,8 +52,8 @@ class OrderAttachmentService
             DB::beginTransaction();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             $existingCount = $this->orderAttachmentRepository->countFor($order->id);
@@ -118,14 +118,14 @@ class OrderAttachmentService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: $tenantId,
-                orderId: $orderId
+                $tenantId,
+                $orderId
             );
 
             $orderAttachment = $this->orderAttachmentRepository->show(
-                tenantId: $tenantId,
-                orderId: $order->id,
-                orderAttachmentId: $orderAttachmentId
+                $tenantId,
+                $order->id,
+                $orderAttachmentId
             );
 
             $filePath = $orderAttachment->file_path;
@@ -161,9 +161,9 @@ class OrderAttachmentService
     {
         try {
             $orderAttachment = $this->orderAttachmentRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId,
-                orderAttachmentId: $orderAttachmentId
+                TenantContextHelper::requireTenantId(),
+                $orderId,
+                $orderAttachmentId
             );
 
             $disk = Storage::disk(OrderAttachmentConstant::DISK);
