@@ -63,8 +63,8 @@ class CustomerService
     {
         try {
             $customer = $this->customerRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                customerId: $customerId
+                TenantContextHelper::requireTenantId(),
+                $customerId
             );
 
             $customer->load(
@@ -124,8 +124,8 @@ class CustomerService
     {
         try {
             $customer = $this->customerRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                customerId: $customerId
+                TenantContextHelper::requireTenantId(),
+                $customerId
             );
 
             $customerData['updated_by'] = Auth::id() ?? null;
@@ -154,8 +154,8 @@ class CustomerService
     {
         try {
             $customer = $this->customerRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                customerId: $customerId
+                TenantContextHelper::requireTenantId(),
+                $customerId
             );
 
             return $this->customerRepository->destroy($customer);

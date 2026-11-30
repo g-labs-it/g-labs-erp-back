@@ -63,8 +63,8 @@ class ProductCategoryService
     {
         try {
             return $this->productCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productCategoryId: $productCategoryId
+                TenantContextHelper::requireTenantId(),
+                $productCategoryId
             );
 
         } catch (Exception $exception) {
@@ -117,8 +117,8 @@ class ProductCategoryService
     {
         try {
             $productCategory = $this->productCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productCategoryId: $productCategoryId
+                TenantContextHelper::requireTenantId(),
+                $productCategoryId
             );
 
             $productCategoryData['updated_by'] = Auth::id() ?? null;
@@ -147,8 +147,8 @@ class ProductCategoryService
     {
         try {
             $productCategory = $this->productCategoryRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productCategoryId: $productCategoryId
+                TenantContextHelper::requireTenantId(),
+                $productCategoryId
             );
 
             return $this->productCategoryRepository->destroy($productCategory);

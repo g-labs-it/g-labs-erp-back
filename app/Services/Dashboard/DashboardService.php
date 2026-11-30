@@ -57,8 +57,8 @@ class DashboardService
 
             if ($user->can('view customer')) {
                 $dashboard['customers'] = $this->dashboardRepository->customerCounts(
-                    tenantId: $tenantId,
-                    createdFrom: $this->monthStartUtc($today)
+                    $tenantId,
+                    $this->monthStartUtc($today)
                 );
             }
 
@@ -66,9 +66,9 @@ class DashboardService
                 $dashboard['production'] = [
                     'status_counts' => (object)$this->dashboardRepository->productionStatusCounts($tenantId),
                     'due' => $this->dashboardRepository->dueProductionOrders(
-                        tenantId: $tenantId,
-                        dueBy: $dueBy,
-                        limit: DashboardConstant::LIST_LIMIT
+                        $tenantId,
+                        $dueBy,
+                        DashboardConstant::LIST_LIMIT
                     ),
                 ];
             }
@@ -76,8 +76,8 @@ class DashboardService
             if ($user->can('view raw material')) {
                 $dashboard['raw_materials'] = [
                     'low_stock' => $this->dashboardRepository->lowStockRawMaterials(
-                        tenantId: $tenantId,
-                        limit: DashboardConstant::LIST_LIMIT
+                        $tenantId,
+                        DashboardConstant::LIST_LIMIT
                     ),
                 ];
             }
@@ -110,17 +110,17 @@ class DashboardService
     private function orders(int $tenantId, Carbon $today, string $dueBy): array
     {
         $createdToday = $this->dashboardRepository->ordersCreated(
-            tenantId: $tenantId,
-            createdFrom: $today->copy()->startOfDay()->utc()->toDateTimeString(),
-            createdTo: $today->copy()->endOfDay()->utc()->toDateTimeString()
+            $tenantId,
+            $today->copy()->startOfDay()->utc()->toDateTimeString(),
+            $today->copy()->endOfDay()->utc()->toDateTimeString()
         );
 
         $trendFrom = $today->copy()->subDays(DashboardConstant::SALES_TREND_DAYS - 1)->startOfDay();
 
         $salesByDay = $this->dashboardRepository->dailySales(
-            tenantId: $tenantId,
-            dateFrom: $trendFrom->toDateString(),
-            dateTo: $today->toDateString()
+            $tenantId,
+            $trendFrom->toDateString(),
+            $today->toDateString()
         )->keyBy(fn($row) => substr((string)$row->sold_at, 0, 10));
 
         $salesTrend = [];
@@ -138,20 +138,20 @@ class DashboardService
         return [
             'created_today' => $createdToday,
             'counts' => $this->dashboardRepository->orderCounts(
-                tenantId: $tenantId,
-                createdFrom: $this->monthStartUtc($today)
+                $tenantId,
+                $this->monthStartUtc($today)
             ),
             'status_counts' => (object)$this->dashboardRepository->orderStatusCounts($tenantId),
             'due_count' => $this->dashboardRepository->dueOrdersCount($tenantId, $dueBy),
             'due' => $this->dashboardRepository->dueOrders(
-                tenantId: $tenantId,
-                dueBy: $dueBy,
-                limit: DashboardConstant::LIST_LIMIT
+                $tenantId,
+                $dueBy,
+                DashboardConstant::LIST_LIMIT
             ),
             'sales_trend' => $salesTrend,
             'recent' => $this->dashboardRepository->recentOrders(
-                tenantId: $tenantId,
-                limit: DashboardConstant::LIST_LIMIT
+                $tenantId,
+                DashboardConstant::LIST_LIMIT
             ),
         ];
     }

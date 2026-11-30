@@ -52,8 +52,8 @@ class PurchaseAttachmentService
             DB::beginTransaction();
 
             $purchase = $this->purchaseRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                purchaseId: $purchaseId
+                TenantContextHelper::requireTenantId(),
+                $purchaseId
             );
 
             $existingCount = $this->purchaseAttachmentRepository->countFor($purchase->id);
@@ -118,14 +118,14 @@ class PurchaseAttachmentService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $purchase = $this->purchaseRepository->showForUpdate(
-                tenantId: $tenantId,
-                purchaseId: $purchaseId
+                $tenantId,
+                $purchaseId
             );
 
             $purchaseAttachment = $this->purchaseAttachmentRepository->show(
-                tenantId: $tenantId,
-                purchaseId: $purchase->id,
-                purchaseAttachmentId: $purchaseAttachmentId
+                $tenantId,
+                $purchase->id,
+                $purchaseAttachmentId
             );
 
             $filePath = $purchaseAttachment->file_path;
@@ -161,9 +161,9 @@ class PurchaseAttachmentService
     {
         try {
             $purchaseAttachment = $this->purchaseAttachmentRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                purchaseId: $purchaseId,
-                purchaseAttachmentId: $purchaseAttachmentId
+                TenantContextHelper::requireTenantId(),
+                $purchaseId,
+                $purchaseAttachmentId
             );
 
             $disk = Storage::disk(PurchaseAttachmentConstant::DISK);

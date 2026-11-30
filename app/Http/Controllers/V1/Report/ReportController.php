@@ -44,8 +44,8 @@ class ReportController extends Controller implements HasMiddleware
     {
         try {
             $report = $this->reportService->profit(
-                dateFrom: $request->validated('date_from'),
-                dateTo: $request->validated('date_to')
+                $request->validated('date_from'),
+                $request->validated('date_to')
             );
 
             return $this->successResponse(
@@ -77,8 +77,8 @@ class ReportController extends Controller implements HasMiddleware
     {
         try {
             $report = $this->reportService->productProfit(
-                dateFrom: $request->validated('date_from'),
-                dateTo: $request->validated('date_to')
+                $request->validated('date_from'),
+                $request->validated('date_to')
             );
 
             return $this->successResponse(
@@ -110,8 +110,8 @@ class ReportController extends Controller implements HasMiddleware
     {
         try {
             $report = $this->reportService->moneyOut(
-                dateFrom: $request->validated('date_from'),
-                dateTo: $request->validated('date_to')
+                $request->validated('date_from'),
+                $request->validated('date_to')
             );
 
             return $this->successResponse(

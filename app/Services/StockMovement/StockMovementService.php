@@ -76,9 +76,9 @@ class StockMovementService
             DB::beginTransaction();
 
             $productVariant = $this->productVariantRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productVariantId: $stockMovementData['product_variant_id'],
-                withTrashed: !in_array((int)$stockMovementData['type'], StockMovementConstant::MANUAL_TYPES, true)
+                TenantContextHelper::requireTenantId(),
+                $stockMovementData['product_variant_id'],
+                !in_array((int)$stockMovementData['type'], StockMovementConstant::MANUAL_TYPES, true)
             );
 
             $quantity = round((float)$stockMovementData['quantity'], 3);
@@ -105,13 +105,13 @@ class StockMovementService
                 : null;
 
             $this->productVariantRepository->updateStock(
-                productVariant: $productVariant,
-                stockQuantity: $balanceAfter,
-                averageCost: AverageCostHelper::after(
-                    currentStock: $currentStock,
-                    currentAverage: $currentAverage,
-                    quantity: $quantity,
-                    unitCost: $unitCost
+                $productVariant,
+                $balanceAfter,
+                AverageCostHelper::after(
+                    $currentStock,
+                    $currentAverage,
+                    $quantity,
+                    $unitCost
                 )
             );
 

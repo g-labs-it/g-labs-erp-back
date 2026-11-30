@@ -127,9 +127,9 @@ class MakeCrudCommand extends Command
     private function generateConstant(string $name, array $replacements): void
     {
         $this->generateFromStub(
-            stub: 'constant.stub',
-            replacements: $replacements,
-            destination: app_path("Constants/{$name}Constant.php")
+            'constant.stub',
+            $replacements,
+            app_path("Constants/{$name}Constant.php")
         );
     }
 
@@ -145,9 +145,9 @@ class MakeCrudCommand extends Command
     private function generateModel(string $name, array $replacements): void
     {
         $this->generateFromStub(
-            stub: 'model.stub',
-            replacements: $replacements,
-            destination: app_path("Models/{$name}.php")
+            'model.stub',
+            $replacements,
+            app_path("Models/{$name}.php")
         );
     }
 
@@ -163,9 +163,9 @@ class MakeCrudCommand extends Command
     private function generateController(string $name, array $replacements): void
     {
         $this->generateFromStub(
-            stub: 'controller.stub',
-            replacements: $replacements,
-            destination: app_path("Http/Controllers/V1/{$name}/{$name}Controller.php")
+            'controller.stub',
+            $replacements,
+            app_path("Http/Controllers/V1/{$name}/{$name}Controller.php")
         );
     }
 
@@ -181,9 +181,9 @@ class MakeCrudCommand extends Command
     private function generateService(string $name, array $replacements): void
     {
         $this->generateFromStub(
-            stub: 'service.stub',
-            replacements: $replacements,
-            destination: app_path("Services/{$name}/{$name}Service.php")
+            'service.stub',
+            $replacements,
+            app_path("Services/{$name}/{$name}Service.php")
         );
     }
 
@@ -199,9 +199,9 @@ class MakeCrudCommand extends Command
     private function generateRepository(string $name, array $replacements): void
     {
         $this->generateFromStub(
-            stub: 'repository.stub',
-            replacements: $replacements,
-            destination: app_path("Repositories/{$name}/{$name}Repository.php")
+            'repository.stub',
+            $replacements,
+            app_path("Repositories/{$name}/{$name}Repository.php")
         );
     }
 
@@ -217,9 +217,9 @@ class MakeCrudCommand extends Command
     private function generateStoreRequest(string $name, array $replacements): void
     {
         $this->generateFromStub(
-            stub: 'request.store.stub',
-            replacements: $replacements,
-            destination: app_path("Http/Requests/{$name}/Store{$name}Request.php")
+            'request.store.stub',
+            $replacements,
+            app_path("Http/Requests/{$name}/Store{$name}Request.php")
         );
     }
 
@@ -235,9 +235,9 @@ class MakeCrudCommand extends Command
     private function generateUpdateRequest(string $name, array $replacements): void
     {
         $this->generateFromStub(
-            stub: 'request.update.stub',
-            replacements: $replacements,
-            destination: app_path("Http/Requests/{$name}/Update{$name}Request.php")
+            'request.update.stub',
+            $replacements,
+            app_path("Http/Requests/{$name}/Update{$name}Request.php")
         );
     }
 
@@ -257,9 +257,9 @@ class MakeCrudCommand extends Command
         $fileName = "{$timestamp}_create_{$classSnakePlural}_table.php";
 
         $this->generateFromStub(
-            stub: 'migration.stub',
-            replacements: $replacements,
-            destination: database_path("migrations/{$fileName}")
+            'migration.stub',
+            $replacements,
+            database_path("migrations/{$fileName}")
         );
     }
 

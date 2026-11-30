@@ -61,8 +61,8 @@ class ProductVariantService
     {
         try {
             $productVariant = $this->productVariantRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productVariantId: $productVariantId
+                TenantContextHelper::requireTenantId(),
+                $productVariantId
             );
 
             $productVariant->load(

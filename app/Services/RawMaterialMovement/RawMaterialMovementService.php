@@ -76,9 +76,9 @@ class RawMaterialMovementService
             DB::beginTransaction();
 
             $rawMaterial = $this->rawMaterialRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                rawMaterialId: $rawMaterialMovementData['raw_material_id'],
-                withTrashed: !in_array(
+                TenantContextHelper::requireTenantId(),
+                $rawMaterialMovementData['raw_material_id'],
+                !in_array(
                     (int)$rawMaterialMovementData['type'],
                     RawMaterialMovementConstant::MANUAL_TYPES,
                     true
@@ -109,13 +109,13 @@ class RawMaterialMovementService
                 : null;
 
             $this->rawMaterialRepository->updateStock(
-                rawMaterial: $rawMaterial,
-                stockQuantity: $balanceAfter,
-                averageCost: AverageCostHelper::after(
-                    currentStock: $currentStock,
-                    currentAverage: $currentAverage,
-                    quantity: $quantity,
-                    unitCost: $unitCost
+                $rawMaterial,
+                $balanceAfter,
+                AverageCostHelper::after(
+                    $currentStock,
+                    $currentAverage,
+                    $quantity,
+                    $unitCost
                 )
             );
 

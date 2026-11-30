@@ -87,8 +87,8 @@ class InvoiceService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $order = $this->orderRepository->showForUpdate(
-                tenantId: $tenantId,
-                orderId: $orderId
+                $tenantId,
+                $orderId
             );
 
             $invoice = $this->invoiceRepository->showByOrder($order->id);
@@ -138,8 +138,8 @@ class InvoiceService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $invoice = $this->invoiceRepository->show(
-                tenantId: $tenantId,
-                invoiceId: $invoiceId
+                $tenantId,
+                $invoiceId
             );
 
             $invoice->load([
@@ -161,12 +161,12 @@ class InvoiceService
                 'currency' => InvoiceConstant::CURRENCY_SYMBOLS[$currency] ?? $currency,
                 'themeColor' => $tenantSetting->invoice_color ?: InvoiceConstant::DEFAULT_COLOR,
                 'logo' => $this->imageDataUri(
-                    disk: 'public',
-                    path: $invoice->tenant->logo
+                    'public',
+                    $invoice->tenant->logo
                 ),
                 'paidStamp' => $this->imageDataUri(
-                    disk: null,
-                    path: public_path('images/paid.jpg')
+                    null,
+                    public_path('images/paid.jpg')
                 ),
             ]);
 
@@ -188,7 +188,7 @@ class InvoiceService
     /**
      *
      * Summary: An image as a data URI, so the PDF renderer needs no file access. Null when
-     * there is no image.
+     * there is no image
      *
      * @param string|null $disk storage disk, or null for an absolute path
      * @param string|null $path

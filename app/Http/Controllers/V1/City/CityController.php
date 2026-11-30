@@ -34,7 +34,7 @@ class CityController extends Controller
             $search = $request->input('search');
 
             $cities = $this->cityService->index(
-                search: is_string($search) ? $search : null
+                is_string($search) ? $search : null
             );
 
             return $this->successResponse(
