@@ -216,8 +216,8 @@ class CostTypeService
             if (!empty($costLineData['supplier_id'])
                 && (int)($costLineData['type'] ?? 0) === ProductionOrderConstant::COST_SALARY) {
                 throw ValidationException::withMessages([
-                    $field . '.' . $index . '.type' => 'Salary is only for in-house steps. Choose per unit or per batch '
-                        . 'for a supplier.',
+                    $field . '.' . $index . '.type' => 'Salary is only for in-house steps. '
+                        . 'Choose per unit or per batch for a supplier.',
                 ]);
             }
         }

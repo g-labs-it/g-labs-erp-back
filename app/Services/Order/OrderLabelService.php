@@ -81,7 +81,8 @@ class OrderLabelService
 
             return [
                 'content' => $pdf->output(),
-                'filename' => 'order-labels-' . now(TenantSettingConstant::DEFAULT_TIMEZONE)->format('Y-m-d-His') . '.pdf',
+                'filename' => 'order-labels-'
+                    . now(TenantSettingConstant::DEFAULT_TIMEZONE)->format('Y-m-d-His') . '.pdf',
             ];
 
         } catch (Exception $exception) {

@@ -269,7 +269,8 @@ class RawMaterialService
 
         if ($rawMaterialCategory->trashed()) {
             throw ValidationException::withMessages([
-                'raw_material_category_id' => $rawMaterialCategory->name . ' has been deleted. Choose another category.',
+                'raw_material_category_id' => $rawMaterialCategory->name
+                    . ' has been deleted. Choose another category.',
             ]);
         }
 

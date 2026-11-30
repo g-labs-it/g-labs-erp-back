@@ -31,7 +31,11 @@ class StoreTenantIntegrationRequest extends BaseRequest
             ],
             'credentials' => ['required', 'array:' . implode(',', $credentialFields)],
             'settings' => ['nullable', 'array:' . implode(',', $settingFields)],
-            'is_active' => ['required', 'boolean', Rule::in([TenantIntegrationConstant::ACTIVE, TenantIntegrationConstant::INACTIVE])],
+            'is_active' => [
+                'required',
+                'boolean',
+                Rule::in([TenantIntegrationConstant::ACTIVE, TenantIntegrationConstant::INACTIVE]),
+            ],
         ];
 
         foreach ($credentialFields as $field) {

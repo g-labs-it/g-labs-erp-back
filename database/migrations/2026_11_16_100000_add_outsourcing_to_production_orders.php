@@ -119,7 +119,11 @@ return new class extends Migration
                 'quantity' => $productionOrder->quantity,
                 'unit_cost' => $productionOrder->unit_cost ?? 0,
                 'total_cost' => $productionOrder->total_cost ?? 0,
-                'received_date' => substr((string)($productionOrder->completed_at ?? $productionOrder->updated_at), 0, 10),
+                'received_date' => substr(
+                    (string)($productionOrder->completed_at ?? $productionOrder->updated_at),
+                    0,
+                    10
+                ),
                 'created_by' => $productionOrder->updated_by,
                 'created_at' => $productionOrder->completed_at ?? $productionOrder->updated_at,
                 'updated_at' => $productionOrder->completed_at ?? $productionOrder->updated_at,

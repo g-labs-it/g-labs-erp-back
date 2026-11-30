@@ -65,12 +65,21 @@ class ProductionOrderRepository
 
                         case 'method':
                             (int)$filterValue === ProductionOrderConstant::METHOD_OUTSOURCED
-                                ? $query->whereHas('costs', fn($costQuery) => $costQuery->whereNotNull('supplier_id'))
-                                : $query->whereDoesntHave('costs', fn($costQuery) => $costQuery->whereNotNull('supplier_id'));
+                                ? $query->whereHas(
+                                'costs',
+                                fn($costQuery) => $costQuery->whereNotNull('supplier_id')
+                            )
+                                : $query->whereDoesntHave(
+                                'costs',
+                                fn($costQuery) => $costQuery->whereNotNull('supplier_id')
+                            );
                             break;
 
                         case 'supplier_id':
-                            $query->whereHas('costs', fn($costQuery) => $costQuery->where('supplier_id', '=', $filterValue));
+                            $query->whereHas(
+                                'costs',
+                                fn($costQuery) => $costQuery->where('supplier_id', '=', $filterValue)
+                            );
                             break;
 
                         case 'date_from':
@@ -89,8 +98,8 @@ class ProductionOrderRepository
                                             ->where(function ($variantWhere) use ($filterValue) {
                                                 $variantWhere->where('sku', 'LIKE', '%' . $filterValue . '%')
                                                     ->orWhere('name', 'LIKE', '%' . $filterValue . '%')
-                                                    ->orWhereHas('product', function ($productQuery) use ($filterValue) {
-                                                        $productQuery->where('code', 'LIKE', '%' . $filterValue . '%')
+                                                    ->orWhereHas('product', function ($product) use ($filterValue) {
+                                                        $product->where('code', 'LIKE', '%' . $filterValue . '%')
                                                             ->orWhere('name', 'LIKE', '%' . $filterValue . '%');
                                                     });
                                             });
@@ -763,7 +772,10 @@ class ProductionOrderRepository
     public function extraCostsTotal(int $productionOrderId): float
     {
         try {
-            return round((float)ProductionOrderExtraCost::where('production_order_id', '=', $productionOrderId)->sum('amount'), 2);
+            return round(
+                (float)ProductionOrderExtraCost::where('production_order_id', '=', $productionOrderId)->sum('amount'),
+                2
+            );
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(

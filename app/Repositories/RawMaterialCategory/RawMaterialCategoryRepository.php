@@ -127,7 +127,10 @@ class RawMaterialCategoryRepository
      * @return RawMaterialCategory
      * @throws Exception
      */
-    public function update(RawMaterialCategory $rawMaterialCategory, array $rawMaterialCategoryData): RawMaterialCategory
+    public function update(
+        RawMaterialCategory $rawMaterialCategory,
+        array               $rawMaterialCategoryData
+    ): RawMaterialCategory
     {
         try {
             if (isset($rawMaterialCategoryData['name'])) $rawMaterialCategory->name = $rawMaterialCategoryData['name'];

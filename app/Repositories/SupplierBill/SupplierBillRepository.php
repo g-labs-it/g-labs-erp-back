@@ -71,8 +71,8 @@ class SupplierBillRepository
                                                     ->orWhere('name', 'LIKE', '%' . $filterValue . '%');
                                             });
                                     })
-                                    ->orWhereHas('lines.productionOrder', function ($productionOrderQuery) use ($filterValue) {
-                                        $productionOrderQuery->withTrashed()
+                                    ->orWhereHas('lines.productionOrder', function ($production) use ($filterValue) {
+                                        $production->withTrashed()
                                             ->where('code', 'LIKE', '%' . $filterValue . '%');
                                     });
                             });
@@ -272,7 +272,8 @@ class SupplierBillRepository
     public function setStepsBill(array $productionOrderCostIds, int|null $supplierBillId): void
     {
         try {
-            ProductionOrderCost::whereIn('id', $productionOrderCostIds)->update(['supplier_bill_id' => $supplierBillId]);
+            ProductionOrderCost::whereIn('id', $productionOrderCostIds)
+                ->update(['supplier_bill_id' => $supplierBillId]);
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(

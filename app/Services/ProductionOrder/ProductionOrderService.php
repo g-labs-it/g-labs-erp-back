@@ -732,7 +732,9 @@ class ProductionOrderService
             $this->productionOrderRepository->updateCostDone($productionOrderCost, [
                 'done_quantity' => $doneQuantity,
                 'done_date' => $stepData['done_date'],
-                'owed_amount' => $productionOrderCost->supplier_id ? $productionOrderCost->owedFor($doneQuantity) : null,
+                'owed_amount' => $productionOrderCost->supplier_id
+                    ? $productionOrderCost->owedFor($doneQuantity)
+                    : null,
             ]);
 
             DB::commit();
@@ -809,7 +811,8 @@ class ProductionOrderService
             throw ValidationException::withMessages([
                 'done_date' => $productionOrder->status === ProductionOrderConstant::STATUS_DRAFT
                     ? 'Start the production order first.'
-                    : 'The steps of a ' . strtolower($productionOrder->status_label) . ' production order can\'t change.',
+                    : 'The steps of a ' . strtolower($productionOrder->status_label)
+                    . ' production order can\'t change.',
             ]);
         }
 
@@ -855,7 +858,9 @@ class ProductionOrderService
 
         if ($toStatus === ProductionOrderConstant::STATUS_CANCELLED) {
             $billedStep = $this->productionOrderRepository->costsFor($productionOrder->id)
-                ->first(fn(ProductionOrderCost $productionOrderCost) => $productionOrderCost->supplier_bill_id !== null);
+                ->first(
+                    fn(ProductionOrderCost $productionOrderCost) => $productionOrderCost->supplier_bill_id !== null
+                );
 
             if ($billedStep) {
                 throw ValidationException::withMessages([
@@ -1090,7 +1095,8 @@ class ProductionOrderService
             $batch = (float)$productionOrder->quantity;
             $doneQuantity = $productionOrderCost->type === ProductionOrderConstant::COST_PER_UNIT
                 ? round(
-                    $productionOrderCost->unitsCovered($batch) * (float)$productionOrder->received_quantity / max($batch, 0.001),
+                    $productionOrderCost->unitsCovered($batch) * (float)$productionOrder->received_quantity
+                    / max($batch, 0.001),
                     3
                 )
                 : null;
@@ -1098,7 +1104,9 @@ class ProductionOrderService
             $this->productionOrderRepository->updateCostDone($productionOrderCost, [
                 'done_quantity' => $doneQuantity,
                 'done_date' => now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString(),
-                'owed_amount' => $productionOrderCost->supplier_id ? $productionOrderCost->owedFor($doneQuantity) : null,
+                'owed_amount' => $productionOrderCost->supplier_id
+                    ? $productionOrderCost->owedFor($doneQuantity)
+                    : null,
             ]);
         }
     }
@@ -1127,11 +1135,13 @@ class ProductionOrderService
                     2
                 ),
                 'owed' => round(
-                    $supplierCosts->whereNotNull('done_date')->sum(fn($productionOrderCost) => (float)$productionOrderCost->owed_amount),
+                    $supplierCosts->whereNotNull('done_date')
+                        ->sum(fn($productionOrderCost) => (float)$productionOrderCost->owed_amount),
                     2
                 ),
                 'billed' => round(
-                    $supplierCosts->whereNotNull('supplier_bill_id')->sum(fn($productionOrderCost) => (float)$productionOrderCost->owed_amount),
+                    $supplierCosts->whereNotNull('supplier_bill_id')
+                        ->sum(fn($productionOrderCost) => (float)$productionOrderCost->owed_amount),
                     2
                 ),
             ])
@@ -1228,7 +1238,11 @@ class ProductionOrderService
             if ($problem) {
                 return 'Order ' . $order->code . ' is still pending: ' . $problem;
             }
-        } elseif (!in_array($order->status, [OrderConstant::STATUS_CONFIRMED, OrderConstant::STATUS_IN_PRODUCTION], true)) {
+        } elseif (!in_array(
+            $order->status,
+            [OrderConstant::STATUS_CONFIRMED, OrderConstant::STATUS_IN_PRODUCTION],
+            true
+        )) {
             return null;
         }
 
