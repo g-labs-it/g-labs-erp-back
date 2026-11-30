@@ -68,7 +68,8 @@ class ReportRepository
         try {
             $row = $this->orderMovements($this->soldOrders($tenantId, $dateFrom, $dateTo)->select('id'))
                 ->selectRaw('COALESCE(SUM(-quantity * COALESCE(unit_cost, 0)), 0) AS cost, '
-                    . 'COALESCE(SUM(CASE WHEN type = ? AND COALESCE(unit_cost, 0) = 0 THEN 1 ELSE 0 END), 0) AS uncosted',
+                    . 'COALESCE(SUM(CASE WHEN type = ? AND COALESCE(unit_cost, 0) = 0 THEN 1 ELSE 0 END), 0) '
+                    . 'AS uncosted',
                     [StockMovementConstant::TYPE_SALE])
                 ->first();
 
@@ -185,7 +186,8 @@ class ReportRepository
     {
         try {
             $movementCosts = $this->orderMovements([$orderId])
-                ->selectRaw('product_variant_id, SUM(-quantity * COALESCE(unit_cost, 0)) AS item_cost, COUNT(*) AS moves')
+                ->selectRaw('product_variant_id, SUM(-quantity * COALESCE(unit_cost, 0)) AS item_cost, '
+                    . 'COUNT(*) AS moves')
                 ->groupBy('product_variant_id');
 
             $customizationCosts = DB::table('order_item_customizations')
@@ -394,7 +396,12 @@ class ReportRepository
     {
         try {
             return DB::table('production_order_extra_costs')
-                ->join('production_orders', 'production_orders.id', '=', 'production_order_extra_costs.production_order_id')
+                ->join(
+                    'production_orders',
+                    'production_orders.id',
+                    '=',
+                    'production_order_extra_costs.production_order_id'
+                )
                 ->where('production_orders.tenant_id', '=', $tenantId)
                 ->whereNull('production_orders.deleted_at')
                 ->whereIn('production_orders.status', [
@@ -438,8 +445,10 @@ class ReportRepository
                 ->whereNull('product_variants.deleted_at')
                 ->whereNull('products.deleted_at')
                 ->where('product_variants.stock_quantity', '>', 0)
-                ->selectRaw('product_variants.id, products.name AS product_name, product_variants.name AS variant_name, '
-                    . 'product_variants.sku, products.unit, product_variants.stock_quantity, product_variants.average_cost, '
+                ->selectRaw('product_variants.id, products.name AS product_name, '
+                    . 'product_variants.name AS variant_name, '
+                    . 'product_variants.sku, products.unit, product_variants.stock_quantity, '
+                    . 'product_variants.average_cost, '
                     . 'product_variants.stock_quantity * COALESCE(product_variants.average_cost, 0) AS value')
                 ->orderByDesc('value')
                 ->get();

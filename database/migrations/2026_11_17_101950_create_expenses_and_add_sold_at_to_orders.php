@@ -34,7 +34,9 @@ return new class extends Migration
                 ->min('created_at') ?? $order->created_at;
 
             DB::table('orders')->where('id', '=', $order->id)->update([
-                'sold_at' => Carbon::parse($soldAt, 'UTC')->setTimezone(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString(),
+                'sold_at' => Carbon::parse($soldAt, 'UTC')
+                    ->setTimezone(TenantSettingConstant::DEFAULT_TIMEZONE)
+                    ->toDateString(),
             ]);
         }
 

@@ -156,7 +156,10 @@ class RawMaterialCategoryController extends Controller implements HasMiddleware
                 'request_data' => $request->except(LogConstant::SENSITIVE_FIELDS),
             ]);
 
-            $rawMaterialCategory = $this->rawMaterialCategoryService->update($rawMaterialCategoryId, $request->validated());
+            $rawMaterialCategory = $this->rawMaterialCategoryService->update(
+                $rawMaterialCategoryId,
+                $request->validated()
+            );
 
             return $this->successResponse(
                 data: $rawMaterialCategory,

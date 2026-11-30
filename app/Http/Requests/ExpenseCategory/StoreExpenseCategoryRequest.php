@@ -27,7 +27,11 @@ class StoreExpenseCategoryRequest extends BaseRequest
                     ->whereNull('deleted_at')
                     ->ignore($this->route('expenseCategoryId')),
             ],
-            'is_active' => ['nullable', 'boolean', Rule::in([ExpenseCategoryConstant::ACTIVE, ExpenseCategoryConstant::INACTIVE])],
+            'is_active' => [
+                'nullable',
+                'boolean',
+                Rule::in([ExpenseCategoryConstant::ACTIVE, ExpenseCategoryConstant::INACTIVE]),
+            ],
         ];
     }
 

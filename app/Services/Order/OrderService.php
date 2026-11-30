@@ -315,7 +315,9 @@ class OrderService
             if (in_array($order->status, OrderConstant::STOCK_HOLDING_STATUSES, true)) {
                 $quantities = $this->quantitiesByVariant($orderItems, -1);
 
-                foreach ($this->quantitiesByVariant($existingItems->values()->toArray(), 1) as $productVariantId => $quantity) {
+                $existingQuantities = $this->quantitiesByVariant($existingItems->values()->toArray(), 1);
+
+                foreach ($existingQuantities as $productVariantId => $quantity) {
                     $quantities[$productVariantId] = round(($quantities[$productVariantId] ?? 0) + $quantity, 3);
                 }
 
@@ -454,10 +456,10 @@ class OrderService
                 'updated_by' => Auth::id() ?? null,
             ];
 
-            // Taking stock sells the order today; giving it back (cancelled) unsells it. A
-            // returned order keeps its date but is left out of the profit report by its status
             if ($heldStock !== $holdsStock && $toStatus !== OrderConstant::STATUS_RETURNED) {
-                $statusData['sold_at'] = $holdsStock ? now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString() : null;
+                $statusData['sold_at'] = $holdsStock
+                    ? now(TenantSettingConstant::DEFAULT_TIMEZONE)->toDateString()
+                    : null;
             }
 
             $order = $this->orderRepository->update($order, $statusData);
@@ -854,7 +856,9 @@ class OrderService
             try {
                 $this->stockMovementService->store([
                     'product_variant_id' => $productVariantId,
-                    'type' => $quantity < 0 ? StockMovementConstant::TYPE_SALE : StockMovementConstant::TYPE_SALE_RETURN,
+                    'type' => $quantity < 0
+                        ? StockMovementConstant::TYPE_SALE
+                        : StockMovementConstant::TYPE_SALE_RETURN,
                     'quantity' => $quantity,
                     'reference_type' => Order::class,
                     'reference_id' => $order->id,

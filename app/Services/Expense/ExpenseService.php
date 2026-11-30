@@ -254,7 +254,8 @@ class ExpenseService
             ]);
         }
 
-        if ($expenseCategory->is_active !== ExpenseCategoryConstant::ACTIVE && $expenseCategory->id !== $currentCategoryId) {
+        if ($expenseCategory->is_active !== ExpenseCategoryConstant::ACTIVE
+            && $expenseCategory->id !== $currentCategoryId) {
             throw ValidationException::withMessages([
                 'expense_category_id' => $expenseCategory->name . ' is inactive. Choose another category.',
             ]);
