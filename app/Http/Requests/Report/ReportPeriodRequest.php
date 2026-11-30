@@ -38,7 +38,8 @@ class ReportPeriodRequest extends BaseRequest
                     return;
                 }
 
-                $days = Carbon::parse($this->input('date_from'))->diffInDays(Carbon::parse($this->input('date_to'))) + 1;
+                $days = Carbon::parse($this->input('date_from'))
+                        ->diffInDays(Carbon::parse($this->input('date_to'))) + 1;
 
                 if ($days > ReportConstant::MAX_RANGE_DAYS) {
                     $validator->errors()->add(

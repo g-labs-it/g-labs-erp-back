@@ -222,8 +222,8 @@ class QuotationController extends Controller implements HasMiddleware
     {
         try {
             $quotationPdf = $this->quotationService->pdf(
-                quotationId: $quotationId,
-                combineCustomizations: $request->boolean('combine')
+                $quotationId,
+                $request->boolean('combine')
             );
 
             $disposition = $request->boolean('download') ? 'attachment' : 'inline';

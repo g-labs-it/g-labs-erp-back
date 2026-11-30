@@ -103,7 +103,10 @@ class StoreProductRequest extends BaseRequest
             $name = mb_strtolower(trim($option['name']));
 
             if (in_array($name, $names, true)) {
-                $validator->errors()->add('product_options.' . $optionIndex . '.name', 'Each option needs a different name.');
+                $validator->errors()->add(
+                    'product_options.' . $optionIndex . '.name',
+                    'Each option needs a different name.'
+                );
             }
 
             $names[] = $name;
@@ -111,7 +114,10 @@ class StoreProductRequest extends BaseRequest
             $values = array_map(fn($value) => mb_strtolower(trim($value)), $option['values']);
 
             if (count($values) !== count(array_unique($values))) {
-                $validator->errors()->add('product_options.' . $optionIndex . '.values', 'An option can\'t list the same value twice.');
+                $validator->errors()->add(
+                    'product_options.' . $optionIndex . '.values',
+                    'An option can\'t list the same value twice.'
+                );
             }
         }
     }
@@ -140,12 +146,18 @@ class StoreProductRequest extends BaseRequest
             $values = array_values($variant['option_values'] ?? []);
 
             if (count($values) !== count($options)) {
-                $validator->errors()->add('product_variants.' . $variantIndex . '.option_values', 'Pick a value for every option.');
+                $validator->errors()->add(
+                    'product_variants.' . $variantIndex . '.option_values',
+                    'Pick a value for every option.'
+                );
                 continue;
             }
 
             foreach ($values as $optionIndex => $value) {
-                $allowed = array_map(fn($allowedValue) => mb_strtolower(trim($allowedValue)), $options[$optionIndex]['values']);
+                $allowed = array_map(
+                    fn($allowedValue) => mb_strtolower(trim($allowedValue)),
+                    $options[$optionIndex]['values']
+                );
 
                 if (!in_array(mb_strtolower(trim($value)), $allowed, true)) {
                     $validator->errors()->add(
@@ -159,7 +171,10 @@ class StoreProductRequest extends BaseRequest
             $combination = mb_strtolower(implode('|', array_map('trim', $values)));
 
             if (in_array($combination, $combinations, true)) {
-                $validator->errors()->add('product_variants.' . $variantIndex . '.option_values', 'This variant is listed twice.');
+                $validator->errors()->add(
+                    'product_variants.' . $variantIndex . '.option_values',
+                    'This variant is listed twice.'
+                );
             }
 
             $combinations[] = $combination;
@@ -210,7 +225,10 @@ class StoreProductRequest extends BaseRequest
             }
 
             if (in_array(mb_strtolower($sku), array_map('mb_strtolower', $skus), true)) {
-                $validator->errors()->add('product_variants.' . $variantIndex . '.sku', 'This SKU is used by another variant.');
+                $validator->errors()->add(
+                    'product_variants.' . $variantIndex . '.sku',
+                    'This SKU is used by another variant.'
+                );
             }
 
             $skus[$variantIndex] = $sku;
@@ -229,7 +247,10 @@ class StoreProductRequest extends BaseRequest
 
         foreach ($skus as $variantIndex => $sku) {
             if (in_array(mb_strtolower($sku), $takenSkus, true)) {
-                $validator->errors()->add('product_variants.' . $variantIndex . '.sku', 'This SKU is already used by another product.');
+                $validator->errors()->add(
+                    'product_variants.' . $variantIndex . '.sku',
+                    'This SKU is already used by another product.'
+                );
             }
         }
     }

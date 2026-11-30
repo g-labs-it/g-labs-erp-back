@@ -87,7 +87,12 @@ return new class extends Migration
         });
 
         DB::table('raw_materials')
-            ->join('raw_material_categories', 'raw_material_categories.id', '=', 'raw_materials.raw_material_category_id')
+            ->join(
+                'raw_material_categories',
+                'raw_material_categories.id',
+                '=',
+                'raw_materials.raw_material_category_id'
+            )
             ->update(['raw_materials.category' => DB::raw('raw_material_categories.name')]);
 
         Schema::table('raw_materials', function (Blueprint $table) {

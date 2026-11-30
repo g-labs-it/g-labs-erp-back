@@ -159,7 +159,10 @@ class DashboardRepository
     {
         try {
             return $this->dueOrdersQuery($tenantId, $dueBy)
-                ->select(['id', 'code', 'status', 'recipient_name', 'delivery_method', 'delivery_date', 'total', 'payment_method', 'payment_status'])
+                ->select([
+                    'id', 'code', 'status', 'recipient_name', 'delivery_method',
+                    'delivery_date', 'total', 'payment_method', 'payment_status',
+                ])
                 ->orderBy('delivery_date')
                 ->orderBy('id')
                 ->limit($limit)
@@ -247,7 +250,10 @@ class DashboardRepository
         try {
             return Order::with('customer:id,code,name')
                 ->where('tenant_id', '=', $tenantId)
-                ->select(['id', 'customer_id', 'code', 'status', 'recipient_name', 'delivery_method', 'total', 'payment_method', 'payment_status', 'created_at'])
+                ->select([
+                    'id', 'customer_id', 'code', 'status', 'recipient_name',
+                    'delivery_method', 'total', 'payment_method', 'payment_status', 'created_at',
+                ])
                 ->orderBy('id', 'DESC')
                 ->limit($limit)
                 ->get();

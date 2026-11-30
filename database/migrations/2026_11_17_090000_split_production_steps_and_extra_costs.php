@@ -38,7 +38,9 @@ return new class extends Migration
 
             DB::table('production_order_extra_costs')->insert([
                 'production_order_id' => $line->production_order_id,
-                'description' => trim($otherTypes[$line->cost_type_id] . ($line->description ? ' - ' . $line->description : '')),
+                'description' => trim(
+                    $otherTypes[$line->cost_type_id] . ($line->description ? ' - ' . $line->description : '')
+                ),
                 'amount' => $line->amount,
                 'position' => $position,
                 'created_at' => $line->created_at,

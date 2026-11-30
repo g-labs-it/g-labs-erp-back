@@ -44,27 +44,27 @@ class ReportService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $sales = $this->reportRepository->salesTotals(
-                tenantId: $tenantId,
-                dateFrom: $dateFrom,
-                dateTo: $dateTo
+                $tenantId,
+                $dateFrom,
+                $dateTo
             );
 
             $items = $this->reportRepository->soldItemsCost(
-                tenantId: $tenantId,
-                dateFrom: $dateFrom,
-                dateTo: $dateTo
+                $tenantId,
+                $dateFrom,
+                $dateTo
             );
 
             $customizationCost = $this->reportRepository->soldCustomizationsCost(
-                tenantId: $tenantId,
-                dateFrom: $dateFrom,
-                dateTo: $dateTo
+                $tenantId,
+                $dateFrom,
+                $dateTo
             );
 
             $categories = $this->reportRepository->expensesByCategory(
-                tenantId: $tenantId,
-                dateFrom: $dateFrom,
-                dateTo: $dateTo
+                $tenantId,
+                $dateFrom,
+                $dateTo
             )->map(fn($row) => [
                 'expense_category_id' => (int)$row->expense_category_id,
                 'name' => $row->name,
@@ -120,9 +120,9 @@ class ReportService
     {
         try {
             $products = $this->reportRepository->productSales(
-                tenantId: TenantContextHelper::requireTenantId(),
-                dateFrom: $dateFrom,
-                dateTo: $dateTo
+                TenantContextHelper::requireTenantId(),
+                $dateFrom,
+                $dateTo
             )->map(function ($row) {
                 $sales = round((float)$row->sales, 2);
                 $cost = round((float)$row->item_cost + (float)$row->customization_cost, 2);
@@ -199,24 +199,24 @@ class ReportService
 
             $rows = collect()
                 ->concat($this->reportRepository->expensePayments(
-                    tenantId: $tenantId,
-                    dateFrom: $dateFrom,
-                    dateTo: $dateTo
+                    $tenantId,
+                    $dateFrom,
+                    $dateTo
                 )->map($paymentRow(ReportConstant::MONEY_OUT_EXPENSE)))
                 ->concat($this->reportRepository->purchasePayments(
-                    tenantId: $tenantId,
-                    dateFrom: $dateFrom,
-                    dateTo: $dateTo
+                    $tenantId,
+                    $dateFrom,
+                    $dateTo
                 )->map($paymentRow(ReportConstant::MONEY_OUT_PURCHASE_PAYMENT)))
                 ->concat($this->reportRepository->supplierBillPayments(
-                    tenantId: $tenantId,
-                    dateFrom: $dateFrom,
-                    dateTo: $dateTo
+                    $tenantId,
+                    $dateFrom,
+                    $dateTo
                 )->map($paymentRow(ReportConstant::MONEY_OUT_SUPPLIER_BILL_PAYMENT)))
                 ->concat($this->reportRepository->productionExtras(
-                    tenantId: $tenantId,
-                    startedFrom: Carbon::parse($dateFrom, $timezone)->startOfDay()->utc()->toDateTimeString(),
-                    startedTo: Carbon::parse($dateTo, $timezone)->endOfDay()->utc()->toDateTimeString()
+                    $tenantId,
+                    Carbon::parse($dateFrom, $timezone)->startOfDay()->utc()->toDateTimeString(),
+                    Carbon::parse($dateTo, $timezone)->endOfDay()->utc()->toDateTimeString()
                 )->map(fn($row) => [
                     'key' => ReportConstant::MONEY_OUT_PRODUCTION_EXTRA . '-' . $row->id,
                     'source' => ReportConstant::MONEY_OUT_PRODUCTION_EXTRA,
@@ -326,8 +326,8 @@ class ReportService
     {
         try {
             $order = $this->orderRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                orderId: $orderId
+                TenantContextHelper::requireTenantId(),
+                $orderId
             );
 
             $isSold = in_array($order->status, OrderConstant::STOCK_HOLDING_STATUSES, true);

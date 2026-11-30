@@ -86,8 +86,8 @@ class SupplierBillService
     {
         try {
             $supplierBill = $this->supplierBillRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierBillId: $supplierBillId
+                TenantContextHelper::requireTenantId(),
+                $supplierBillId
             );
 
             return $this->loadDetails($supplierBill);
@@ -119,17 +119,17 @@ class SupplierBillService
             $supplierId = (int)$supplierBillData['supplier_id'];
 
             $this->ensureManufacturer(
-                tenantId: $tenantId,
-                supplierId: $supplierId,
-                forNewBill: true
+                $tenantId,
+                $supplierId,
+                true
             );
 
             $stepIds = array_values(array_unique(array_map('intval', $supplierBillData['production_order_cost_ids'])));
 
             $steps = $this->supplierBillRepository->unbilledSteps(
-                tenantId: $tenantId,
-                supplierId: $supplierId,
-                productionOrderCostIds: $stepIds
+                $tenantId,
+                $supplierId,
+                $stepIds
             );
 
             if ($steps->count() !== count($stepIds)) {
@@ -187,8 +187,8 @@ class SupplierBillService
     {
         try {
             $supplierBill = $this->supplierBillRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierBillId: $supplierBillId
+                TenantContextHelper::requireTenantId(),
+                $supplierBillId
             );
 
             if ($supplierBill->status !== SupplierBillConstant::STATUS_ACTIVE) {
@@ -225,8 +225,8 @@ class SupplierBillService
     {
         try {
             $supplierBill = $this->supplierBillRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierBillId: $supplierBillId
+                TenantContextHelper::requireTenantId(),
+                $supplierBillId
             );
 
             if ($supplierBill->status !== SupplierBillConstant::STATUS_CANCELLED) {
@@ -261,8 +261,8 @@ class SupplierBillService
             DB::beginTransaction();
 
             $supplierBill = $this->supplierBillRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierBillId: $supplierBillId
+                TenantContextHelper::requireTenantId(),
+                $supplierBillId
             );
 
             if ($supplierBill->status !== SupplierBillConstant::STATUS_ACTIVE) {
@@ -279,8 +279,8 @@ class SupplierBillService
             }
 
             $this->supplierBillRepository->setStepsBill(
-                productionOrderCostIds: $this->supplierBillRepository->stepIdsFor($supplierBill->id),
-                supplierBillId: null
+                $this->supplierBillRepository->stepIdsFor($supplierBill->id),
+                null
             );
 
             $supplierBill = $this->supplierBillRepository->update($supplierBill, [
@@ -318,8 +318,8 @@ class SupplierBillService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $supplierBill = $this->loadDetails($this->supplierBillRepository->show(
-                tenantId: $tenantId,
-                supplierBillId: $supplierBillId
+                $tenantId,
+                $supplierBillId
             ));
             $supplierBill->load('tenant');
 
@@ -386,8 +386,8 @@ class SupplierBillService
     {
         try {
             $supplier = $this->supplierRepository->show(
-                tenantId: $tenantId,
-                supplierId: $supplierId
+                $tenantId,
+                $supplierId
             );
 
         } catch (ModelNotFoundException) {
@@ -443,14 +443,14 @@ class SupplierBillService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $this->ensureManufacturer(
-                tenantId: $tenantId,
-                supplierId: $supplierId,
-                forNewBill: false
+                $tenantId,
+                $supplierId,
+                false
             );
 
             return $this->supplierBillRepository->unbilledSteps(
-                tenantId: $tenantId,
-                supplierId: $supplierId
+                $tenantId,
+                $supplierId
             );
 
         } catch (Exception $exception) {

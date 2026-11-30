@@ -95,8 +95,8 @@ class QuotationService
     {
         try {
             $quotation = $this->quotationRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                quotationId: $quotationId
+                TenantContextHelper::requireTenantId(),
+                $quotationId
             );
 
             $quotation->load([
@@ -146,15 +146,15 @@ class QuotationService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $quotationItems = $this->buildItems(
-                tenantId: $tenantId,
-                quotationItems: $quotationData['quotation_items'],
-                existingItems: new Collection()
+                $tenantId,
+                $quotationData['quotation_items'],
+                new Collection()
             );
 
             $quotationData = $this->resolveCustomer($quotationData);
             $quotationData = array_merge($quotationData, $this->calculateTotals(
-                quotationData: $quotationData,
-                quotationItems: $quotationItems
+                $quotationData,
+                $quotationItems
             ));
             $quotationData['tenant_id'] = $tenantId;
             $quotationData['status'] = QuotationConstant::STATUS_DRAFT;
@@ -167,8 +167,8 @@ class QuotationService
             $quotation = $this->quotationRepository->store($quotationData);
 
             $this->customizationService->saveLines(
-                savedItems: $this->quotationRepository->syncQuotationItems($quotation, $quotationItems),
-                itemsData: $quotationItems
+                $this->quotationRepository->syncQuotationItems($quotation, $quotationItems),
+                $quotationItems
             );
 
             DB::commit();
@@ -200,33 +200,33 @@ class QuotationService
             DB::beginTransaction();
 
             $quotation = $this->quotationRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                quotationId: $quotationId
+                TenantContextHelper::requireTenantId(),
+                $quotationId
             );
 
             $this->ensureNotConverted(
-                quotation: $quotation,
-                action: 'edited'
+                $quotation,
+                'edited'
             );
 
             $quotationItems = $this->buildItems(
-                tenantId: $quotation->tenant_id,
-                quotationItems: $quotationData['quotation_items'],
-                existingItems: $this->quotationRepository->itemsFor($quotation->id)->keyBy('id')
+                $quotation->tenant_id,
+                $quotationData['quotation_items'],
+                $this->quotationRepository->itemsFor($quotation->id)->keyBy('id')
             );
 
             $quotationData = $this->resolveCustomer($quotationData);
             $quotationData = array_merge($quotationData, $this->calculateTotals(
-                quotationData: $quotationData,
-                quotationItems: $quotationItems
+                $quotationData,
+                $quotationItems
             ));
             $quotationData['updated_by'] = Auth::id() ?? null;
 
             $quotation = $this->quotationRepository->update($quotation, $quotationData);
 
             $this->customizationService->saveLines(
-                savedItems: $this->quotationRepository->syncQuotationItems($quotation, $quotationItems),
-                itemsData: $quotationItems
+                $this->quotationRepository->syncQuotationItems($quotation, $quotationItems),
+                $quotationItems
             );
 
             DB::commit();
@@ -257,13 +257,13 @@ class QuotationService
             DB::beginTransaction();
 
             $quotation = $this->quotationRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                quotationId: $quotationId
+                TenantContextHelper::requireTenantId(),
+                $quotationId
             );
 
             $this->ensureNotConverted(
-                quotation: $quotation,
-                action: 'deleted'
+                $quotation,
+                'deleted'
             );
 
             $deleted = $this->quotationRepository->destroy($quotation);
@@ -297,13 +297,13 @@ class QuotationService
             DB::beginTransaction();
 
             $quotation = $this->quotationRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                quotationId: $quotationId
+                TenantContextHelper::requireTenantId(),
+                $quotationId
             );
 
             $this->ensureNotConverted(
-                quotation: $quotation,
-                action: 'changed'
+                $quotation,
+                'changed'
             );
 
             $quotation = $this->quotationRepository->update($quotation, [
@@ -340,8 +340,8 @@ class QuotationService
     {
         try {
             $quotation = $this->quotationRepository->showForUpdate(
-                tenantId: $order->tenant_id,
-                quotationId: $quotationId
+                $order->tenant_id,
+                $quotationId
             );
 
             if ($quotation->status === QuotationConstant::STATUS_CONVERTED) {
@@ -425,8 +425,8 @@ class QuotationService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $quotation = $this->quotationRepository->show(
-                tenantId: $tenantId,
-                quotationId: $quotationId
+                $tenantId,
+                $quotationId
             );
 
             $quotation->load([
@@ -520,8 +520,8 @@ class QuotationService
         $quotationItems = array_values($quotationItems);
 
         $productVariants = $this->productVariantRepository->findMany(
-            tenantId: $tenantId,
-            productVariantIds: array_column($quotationItems, 'product_variant_id')
+            $tenantId,
+            array_column($quotationItems, 'product_variant_id')
         )->keyBy('id');
 
         $rows = [];
@@ -559,21 +559,21 @@ class QuotationService
             $discountValue = round((float)($quotationItemData['discount_value'] ?? 0), 2);
 
             $customizationLines = $this->customizationService->buildLines(
-                tenantId: $tenantId,
-                customizationLines: $quotationItemData['customizations'] ?? [],
-                itemQuantity: $quantity,
-                existingLines: $existingItem ? $existingItem->customizations->keyBy('id') : new Collection(),
-                field: 'quotation_items.' . $index . '.customizations'
+                $tenantId,
+                $quotationItemData['customizations'] ?? [],
+                $quantity,
+                $existingItem ? $existingItem->customizations->keyBy('id') : new Collection(),
+                'quotation_items.' . $index . '.customizations'
             );
 
             $grossTotal = round($unitPrice * $quantity + $customizationLines['total'], 2);
 
             $discount = $this->discountAmount(
-                discountType: $discountType,
-                discountValue: $discountValue,
-                baseAmount: $grossTotal,
-                field: 'quotation_items.' . $index . '.discount_value',
-                limitMessage: 'The discount can\'t be more than the line total.'
+                $discountType,
+                $discountValue,
+                $grossTotal,
+                'quotation_items.' . $index . '.discount_value',
+                'The discount can\'t be more than the line total.'
             );
 
             $rows[] = [
@@ -617,11 +617,11 @@ class QuotationService
         $deliveryFee = round((float)($quotationData['delivery_fee'] ?? 0), 2);
 
         $discount = $this->discountAmount(
-            discountType: $discountType,
-            discountValue: $discountValue,
-            baseAmount: $subtotal,
-            field: 'discount_value',
-            limitMessage: 'The discount can\'t be more than the items total.'
+            $discountType,
+            $discountValue,
+            $subtotal,
+            'discount_value',
+            'The discount can\'t be more than the items total.'
         );
 
         return [

@@ -65,8 +65,8 @@ class SupplierService
     {
         try {
             $supplier = $this->supplierRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierId: $supplierId
+                TenantContextHelper::requireTenantId(),
+                $supplierId
             );
 
             $supplier->load(
@@ -126,8 +126,8 @@ class SupplierService
     {
         try {
             $supplier = $this->supplierRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierId: $supplierId
+                TenantContextHelper::requireTenantId(),
+                $supplierId
             );
 
             $supplierData['updated_by'] = Auth::id() ?? null;
@@ -156,8 +156,8 @@ class SupplierService
     {
         try {
             $supplier = $this->supplierRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                supplierId: $supplierId
+                TenantContextHelper::requireTenantId(),
+                $supplierId
             );
 
             return $this->supplierRepository->destroy($supplier);
@@ -201,8 +201,8 @@ class SupplierService
             if (!array_key_exists($supplierId, $checked)) {
                 try {
                     $checked[$supplierId] = $this->supplierRepository->show(
-                        tenantId: $tenantId,
-                        supplierId: $supplierId
+                        $tenantId,
+                        $supplierId
                     );
 
                 } catch (ModelNotFoundException) {

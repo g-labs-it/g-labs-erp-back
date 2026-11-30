@@ -85,8 +85,8 @@ class RawMaterialService
     {
         try {
             return $this->rawMaterialRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                rawMaterialId: $rawMaterialId
+                TenantContextHelper::requireTenantId(),
+                $rawMaterialId
             );
 
         } catch (Exception $exception) {
@@ -117,9 +117,9 @@ class RawMaterialService
             $rawMaterialData['created_by'] = Auth::id() ?? null;
 
             $this->ensureCategory(
-                tenantId: $rawMaterialData['tenant_id'],
-                rawMaterialCategoryId: $rawMaterialData['raw_material_category_id'] ?? null,
-                currentCategoryId: null
+                $rawMaterialData['tenant_id'],
+                $rawMaterialData['raw_material_category_id'] ?? null,
+                null
             );
 
             $rawMaterial = $this->rawMaterialRepository->store($rawMaterialData);
@@ -163,17 +163,17 @@ class RawMaterialService
     {
         try {
             $rawMaterial = $this->rawMaterialRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                rawMaterialId: $rawMaterialId
+                TenantContextHelper::requireTenantId(),
+                $rawMaterialId
             );
 
             $rawMaterialData['updated_by'] = Auth::id() ?? null;
 
             if (array_key_exists('raw_material_category_id', $rawMaterialData)) {
                 $this->ensureCategory(
-                    tenantId: $rawMaterial->tenant_id,
-                    rawMaterialCategoryId: $rawMaterialData['raw_material_category_id'],
-                    currentCategoryId: $rawMaterial->raw_material_category_id
+                    $rawMaterial->tenant_id,
+                    $rawMaterialData['raw_material_category_id'],
+                    $rawMaterial->raw_material_category_id
                 );
             }
 
@@ -203,8 +203,8 @@ class RawMaterialService
             DB::beginTransaction();
 
             $rawMaterial = $this->rawMaterialRepository->showForUpdate(
-                tenantId: TenantContextHelper::requireTenantId(),
-                rawMaterialId: $rawMaterialId
+                TenantContextHelper::requireTenantId(),
+                $rawMaterialId
             );
 
             if ((float)$rawMaterial->stock_quantity != 0) {
@@ -257,8 +257,8 @@ class RawMaterialService
         }
 
         $rawMaterialCategory = $this->rawMaterialCategoryRepository->findWithTrashed(
-            tenantId: $tenantId,
-            rawMaterialCategoryId: $rawMaterialCategoryId
+            $tenantId,
+            $rawMaterialCategoryId
         );
 
         if (!$rawMaterialCategory) {
@@ -269,7 +269,8 @@ class RawMaterialService
 
         if ($rawMaterialCategory->trashed()) {
             throw ValidationException::withMessages([
-                'raw_material_category_id' => $rawMaterialCategory->name . ' has been deleted. Choose another category.',
+                'raw_material_category_id' => $rawMaterialCategory->name
+                    . ' has been deleted. Choose another category.',
             ]);
         }
 

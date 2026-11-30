@@ -24,7 +24,8 @@ class InvoiceRepository
     {
         try {
             $query = Invoice::with([
-                'order:id,customer_id,code,status,delivery_method,payment_method,payment_status,recipient_name,total,paid_amount',
+                'order:id,customer_id,code,status,delivery_method,payment_method,payment_status,'
+                    . 'recipient_name,total,paid_amount',
                 'order.customer:id,code,name',
                 'order.quotation:id,order_id,code,status,valid_until',
                 'createdBy:id,name',
@@ -124,7 +125,7 @@ class InvoiceRepository
 
     /**
      *
-     * Summary: Retrieve the invoice of an order
+     * Summary: Retrieve the invoice for an order
      *
      * @param int $orderId
      * @return Invoice|null

@@ -65,8 +65,8 @@ class TenantIntegrationService
     {
         try {
             return $this->tenantIntegrationRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                tenantIntegrationId: $tenantIntegrationId
+                TenantContextHelper::requireTenantId(),
+                $tenantIntegrationId
             );
 
         } catch (Exception $exception) {
@@ -128,8 +128,8 @@ class TenantIntegrationService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $tenantIntegration = $this->tenantIntegrationRepository->show(
-                tenantId: $tenantId,
-                tenantIntegrationId: $tenantIntegrationId
+                $tenantId,
+                $tenantIntegrationId
             );
 
             $newCredentials = array_filter(
@@ -147,8 +147,8 @@ class TenantIntegrationService
             $tenantIntegrationData['updated_by'] = Auth::id() ?? null;
 
             $tenantIntegration = $this->tenantIntegrationRepository->update(
-                tenantIntegration: $tenantIntegration,
-                tenantIntegrationData: $tenantIntegrationData
+                $tenantIntegration,
+                $tenantIntegrationData
             );
 
             $this->clearDeliveryOptionsCache($tenantId);
@@ -179,8 +179,8 @@ class TenantIntegrationService
             $tenantId = TenantContextHelper::requireTenantId();
 
             $tenantIntegration = $this->tenantIntegrationRepository->show(
-                tenantId: $tenantId,
-                tenantIntegrationId: $tenantIntegrationId
+                $tenantId,
+                $tenantIntegrationId
             );
 
             $deleted = $this->tenantIntegrationRepository->destroy($tenantIntegration);

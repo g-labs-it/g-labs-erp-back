@@ -194,7 +194,10 @@ Route::prefix('v1')->group(function () {
         Route::delete('{purchaseId}/payments/{purchasePaymentId}', [PurchasePaymentController::class, 'destroy']);
         Route::post('{purchaseId}/attachments', [PurchaseAttachmentController::class, 'store']);
         Route::get('{purchaseId}/attachments/{purchaseAttachmentId}', [PurchaseAttachmentController::class, 'show']);
-        Route::delete('{purchaseId}/attachments/{purchaseAttachmentId}', [PurchaseAttachmentController::class, 'destroy']);
+        Route::delete(
+            '{purchaseId}/attachments/{purchaseAttachmentId}',
+            [PurchaseAttachmentController::class, 'destroy']
+        );
     });
 
     Route::prefix('raw-material-categories')->middleware('auth:sanctum')->group(function () {
@@ -234,10 +237,19 @@ Route::prefix('v1')->group(function () {
         Route::put('{productionOrderId}/status', [ProductionOrderController::class, 'updateStatus']);
         Route::delete('{productionOrderId}', [ProductionOrderController::class, 'destroy']);
         Route::post('{productionOrderId}/receipts', [ProductionOrderController::class, 'receive']);
-        Route::delete('{productionOrderId}/receipts/{productionReceiptId}', [ProductionOrderController::class, 'destroyReceipt']);
+        Route::delete(
+            '{productionOrderId}/receipts/{productionReceiptId}',
+            [ProductionOrderController::class, 'destroyReceipt']
+        );
         Route::post('{productionOrderId}/material-returns', [ProductionOrderController::class, 'returnMaterials']);
-        Route::post('{productionOrderId}/steps/{productionOrderCostId}/done', [ProductionOrderController::class, 'markStepDone']);
-        Route::delete('{productionOrderId}/steps/{productionOrderCostId}/done', [ProductionOrderController::class, 'undoStepDone']);
+        Route::post(
+            '{productionOrderId}/steps/{productionOrderCostId}/done',
+            [ProductionOrderController::class, 'markStepDone']
+        );
+        Route::delete(
+            '{productionOrderId}/steps/{productionOrderCostId}/done',
+            [ProductionOrderController::class, 'undoStepDone']
+        );
     });
 
     Route::prefix('cost-types')->middleware('auth:sanctum')->group(function () {
@@ -266,7 +278,10 @@ Route::prefix('v1')->group(function () {
         Route::put('{supplierBillId}/cancel', [SupplierBillController::class, 'cancel']);
         Route::delete('{supplierBillId}', [SupplierBillController::class, 'destroy']);
         Route::post('{supplierBillId}/payments', [SupplierBillPaymentController::class, 'store']);
-        Route::delete('{supplierBillId}/payments/{supplierBillPaymentId}', [SupplierBillPaymentController::class, 'destroy']);
+        Route::delete(
+            '{supplierBillId}/payments/{supplierBillPaymentId}',
+            [SupplierBillPaymentController::class, 'destroy']
+        );
     });
 
     Route::prefix('expense-categories')->middleware('auth:sanctum')->group(function () {

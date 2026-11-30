@@ -64,13 +64,21 @@ class StoreOrderRequest extends BaseRequest
             'delivery_method' => ['required', 'integer', Rule::in(array_keys(OrderConstant::DELIVERY_METHODS))],
             'delivery_address' => [
                 'nullable',
-                Rule::requiredIf(in_array((int)$this->input('delivery_method'), OrderConstant::COURIER_DELIVERY_METHODS, true)),
+                Rule::requiredIf(in_array(
+                    (int)$this->input('delivery_method'),
+                    OrderConstant::COURIER_DELIVERY_METHODS,
+                    true
+                )),
                 'string',
                 'max:1000',
             ],
             'city' => [
                 'nullable',
-                Rule::requiredIf(in_array((int)$this->input('delivery_method'), OrderConstant::COURIER_DELIVERY_METHODS, true)),
+                Rule::requiredIf(in_array(
+                    (int)$this->input('delivery_method'),
+                    OrderConstant::COURIER_DELIVERY_METHODS,
+                    true
+                )),
                 'string',
                 'max:255',
             ],
@@ -81,7 +89,11 @@ class StoreOrderRequest extends BaseRequest
             'discount_value' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'delivery_fee' => [
                 'nullable',
-                Rule::requiredIf(in_array((int)$this->input('delivery_method'), OrderConstant::COURIER_DELIVERY_METHODS, true)),
+                Rule::requiredIf(in_array(
+                    (int)$this->input('delivery_method'),
+                    OrderConstant::COURIER_DELIVERY_METHODS,
+                    true
+                )),
                 'numeric',
                 'min:0',
                 'max:9999999999',
@@ -169,7 +181,8 @@ class StoreOrderRequest extends BaseRequest
             'order_items.required' => 'Add at least one item.',
             'order_items.*.product_variant_id.distinct' => 'This item is already on the order.',
             'order_items.*.quantity.gt' => 'The quantity must be more than zero.',
-            'order_items.*.customizations.max' => 'A line can have at most ' . CustomizationConstant::MAX_PER_ITEM . ' customizations.',
+            'order_items.*.customizations.max' => 'A line can have at most ' . CustomizationConstant::MAX_PER_ITEM
+                . ' customizations.',
             'order_items.*.customizations.*.customization_id.required' => 'Select a customization.',
             'customer_id.required' => 'Select or add a customer.',
             'customer.name.required_with' => 'The customer name is required.',

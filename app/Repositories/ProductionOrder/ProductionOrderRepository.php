@@ -65,12 +65,21 @@ class ProductionOrderRepository
 
                         case 'method':
                             (int)$filterValue === ProductionOrderConstant::METHOD_OUTSOURCED
-                                ? $query->whereHas('costs', fn($costQuery) => $costQuery->whereNotNull('supplier_id'))
-                                : $query->whereDoesntHave('costs', fn($costQuery) => $costQuery->whereNotNull('supplier_id'));
+                                ? $query->whereHas(
+                                'costs',
+                                fn($costQuery) => $costQuery->whereNotNull('supplier_id')
+                            )
+                                : $query->whereDoesntHave(
+                                'costs',
+                                fn($costQuery) => $costQuery->whereNotNull('supplier_id')
+                            );
                             break;
 
                         case 'supplier_id':
-                            $query->whereHas('costs', fn($costQuery) => $costQuery->where('supplier_id', '=', $filterValue));
+                            $query->whereHas(
+                                'costs',
+                                fn($costQuery) => $costQuery->where('supplier_id', '=', $filterValue)
+                            );
                             break;
 
                         case 'date_from':
@@ -89,8 +98,8 @@ class ProductionOrderRepository
                                             ->where(function ($variantWhere) use ($filterValue) {
                                                 $variantWhere->where('sku', 'LIKE', '%' . $filterValue . '%')
                                                     ->orWhere('name', 'LIKE', '%' . $filterValue . '%')
-                                                    ->orWhereHas('product', function ($productQuery) use ($filterValue) {
-                                                        $productQuery->where('code', 'LIKE', '%' . $filterValue . '%')
+                                                    ->orWhereHas('product', function ($product) use ($filterValue) {
+                                                        $product->where('code', 'LIKE', '%' . $filterValue . '%')
                                                             ->orWhere('name', 'LIKE', '%' . $filterValue . '%');
                                                     });
                                             });
@@ -382,8 +391,9 @@ class ProductionOrderRepository
 
     /**
      *
-     * Summary: Replace the cost lines and extra costs of a production order. A cost line's amount
-     * is its amount per unit times the quantity; an extra cost's is the amount given
+     * Summary: Replace the cost lines of a production order. A per-unit line's amount is its amount
+     * per unit times the units it covers (the batch unless the step is split); a per-batch line's is
+     * the amount given
      *
      * @param ProductionOrder $productionOrder
      * @param array $productionCosts
@@ -407,10 +417,17 @@ class ProductionOrderRepository
                 $productionOrderCost->supplier_id = $productionCostData['supplier_id'] ?? null;
                 $productionOrderCost->type = (int)$productionCostData['type'];
                 $productionOrderCost->description = $productionCostData['description'] ?? null;
+                $isPerBatch = (int)$productionCostData['type'] === ProductionOrderConstant::COST_EXTRA;
+                $quantity = match (true) {
+                    $isPerUnit => round((float)($productionCostData['quantity'] ?? $productionOrder->quantity), 3),
+                    $isPerBatch && !empty($productionCostData['quantity']) =>
+                    round((float)$productionCostData['quantity'], 3),
+                    default => null,
+                };
+
                 $productionOrderCost->unit_amount = $isPerUnit ? $amount : null;
-                $productionOrderCost->amount = $isPerUnit
-                    ? round($amount * (float)$productionOrder->quantity, 2)
-                    : $amount;
+                $productionOrderCost->quantity = $quantity;
+                $productionOrderCost->amount = $isPerUnit ? round($amount * $quantity, 2) : $amount;
                 $productionOrderCost->position = $index;
                 $productionOrderCost->save();
             }
@@ -755,7 +772,10 @@ class ProductionOrderRepository
     public function extraCostsTotal(int $productionOrderId): float
     {
         try {
-            return round((float)ProductionOrderExtraCost::where('production_order_id', '=', $productionOrderId)->sum('amount'), 2);
+            return round(
+                (float)ProductionOrderExtraCost::where('production_order_id', '=', $productionOrderId)->sum('amount'),
+                2
+            );
 
         } catch (Exception $exception) {
             ApiExceptionHelper::throw(

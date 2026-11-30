@@ -66,8 +66,8 @@ class CustomizationService
     {
         try {
             $customization = $this->customizationRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                customizationId: $customizationId
+                TenantContextHelper::requireTenantId(),
+                $customizationId
             );
 
             $customization->load([
@@ -128,8 +128,8 @@ class CustomizationService
     {
         try {
             $customization = $this->customizationRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                customizationId: $customizationId
+                TenantContextHelper::requireTenantId(),
+                $customizationId
             );
 
             $customizationData['name'] = trim($customizationData['name']);
@@ -160,8 +160,8 @@ class CustomizationService
     {
         try {
             $customization = $this->customizationRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                customizationId: $customizationId
+                TenantContextHelper::requireTenantId(),
+                $customizationId
             );
 
             return $this->customizationRepository->destroy($customization);
@@ -202,8 +202,8 @@ class CustomizationService
         $customizationLines = array_values($customizationLines);
 
         $customizations = $this->customizationRepository->findMany(
-            tenantId: $tenantId,
-            customizationIds: array_column($customizationLines, 'customization_id')
+            $tenantId,
+            array_column($customizationLines, 'customization_id')
         )->keyBy('id');
 
         $rows = [];
@@ -275,8 +275,8 @@ class CustomizationService
         try {
             foreach ($savedItems as $key => $item) {
                 $this->customizationRepository->replaceLines(
-                    item: $item,
-                    customizationRows: $itemsData[$key]['customizations'] ?? []
+                    $item,
+                    $itemsData[$key]['customizations'] ?? []
                 );
             }
 

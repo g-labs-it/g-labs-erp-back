@@ -86,8 +86,8 @@ class ProductService
     {
         try {
             $product = $this->productRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productId: $productId
+                TenantContextHelper::requireTenantId(),
+                $productId
             );
 
             $product->load(
@@ -171,8 +171,8 @@ class ProductService
             DB::beginTransaction();
 
             $product = $this->productRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productId: $productId
+                TenantContextHelper::requireTenantId(),
+                $productId
             );
 
             $productData['updated_by'] = Auth::id() ?? null;
@@ -262,8 +262,8 @@ class ProductService
     {
         try {
             $product = $this->productRepository->show(
-                tenantId: TenantContextHelper::requireTenantId(),
-                productId: $productId
+                TenantContextHelper::requireTenantId(),
+                $productId
             );
 
             return $this->productRepository->destroy($product);
@@ -321,8 +321,8 @@ class ProductService
         ]);
 
         $this->productVariantRepository->syncOptionValues(
-            productVariant: $productVariant,
-            optionValueIds: $this->optionValueIdsFor($variantData, $optionValueIds)
+            $productVariant,
+            $this->optionValueIdsFor($variantData, $optionValueIds)
         );
 
         if (!empty($variantData['opening_stock']) && (float)$variantData['opening_stock'] > 0) {
@@ -377,8 +377,8 @@ class ProductService
         $productVariant = $this->productVariantRepository->update($productVariant, $productVariantData);
 
         $this->productVariantRepository->syncOptionValues(
-            productVariant: $productVariant,
-            optionValueIds: $this->optionValueIdsFor($variantData, $optionValueIds)
+            $productVariant,
+            $this->optionValueIdsFor($variantData, $optionValueIds)
         );
 
     }

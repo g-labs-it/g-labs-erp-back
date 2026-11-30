@@ -120,7 +120,8 @@ class StoreQuotationRequest extends BaseRequest
             'quotation_items.required' => 'Add at least one item.',
             'quotation_items.*.product_variant_id.distinct' => 'This item is already on the quotation.',
             'quotation_items.*.quantity.gt' => 'The quantity must be more than zero.',
-            'quotation_items.*.customizations.max' => 'A line can have at most ' . CustomizationConstant::MAX_PER_ITEM . ' customizations.',
+            'quotation_items.*.customizations.max' => 'A line can have at most ' . CustomizationConstant::MAX_PER_ITEM
+                . ' customizations.',
             'quotation_items.*.customizations.*.customization_id.required' => 'Select a customization.',
             'customer_id.required' => 'Select or add a customer.',
             'customer.name.required_with' => 'The customer name is required.',
