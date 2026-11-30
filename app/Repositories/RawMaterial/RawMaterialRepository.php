@@ -23,6 +23,7 @@ class RawMaterialRepository
     {
         try {
             $query = RawMaterial::with([
+                'rawMaterialCategory:id,name,is_active,deleted_at',
                 'createdBy:id,name',
             ])->orderBy('name');
 
@@ -41,8 +42,8 @@ class RawMaterialRepository
                             $query->where('is_active', '=', $filterValue);
                             break;
 
-                        case 'category':
-                            $query->where('category', '=', $filterValue);
+                        case 'raw_material_category_id':
+                            $query->where('raw_material_category_id', '=', $filterValue);
                             break;
 
                         case 'low_stock':
@@ -56,7 +57,9 @@ class RawMaterialRepository
                             $query->where(function ($q) use ($filterValue) {
                                 $q->where('code', 'LIKE', '%' . $filterValue . '%')
                                     ->orWhere('name', 'LIKE', '%' . $filterValue . '%')
-                                    ->orWhere('category', 'LIKE', '%' . $filterValue . '%');
+                                    ->orWhereHas('rawMaterialCategory', function ($categoryQuery) use ($filterValue) {
+                                        $categoryQuery->where('name', 'LIKE', '%' . $filterValue . '%');
+                                    });
                             });
                             break;
                     }
@@ -92,6 +95,7 @@ class RawMaterialRepository
     {
         try {
             return RawMaterial::with([
+                'rawMaterialCategory:id,name,is_active,deleted_at',
                 'createdBy:id,name',
                 'updatedBy:id,name',
             ])->where('tenant_id', '=', $tenantId)->findOrFail($rawMaterialId);
@@ -120,7 +124,7 @@ class RawMaterialRepository
             $rawMaterial = new RawMaterial();
             $rawMaterial->tenant_id = $rawMaterialData['tenant_id'];
             $rawMaterial->name = $rawMaterialData['name'];
-            $rawMaterial->category = $rawMaterialData['category'] ?? null;
+            $rawMaterial->raw_material_category_id = $rawMaterialData['raw_material_category_id'] ?? null;
             $rawMaterial->unit = $rawMaterialData['unit'];
             $rawMaterial->stock_quantity = 0;
             $rawMaterial->reorder_level = $rawMaterialData['reorder_level'] ?? null;
@@ -154,7 +158,8 @@ class RawMaterialRepository
     {
         try {
             if (isset($rawMaterialData['name'])) $rawMaterial->name = $rawMaterialData['name'];
-            if (array_key_exists('category', $rawMaterialData)) $rawMaterial->category = $rawMaterialData['category'];
+            if (array_key_exists('raw_material_category_id', $rawMaterialData)) $rawMaterial->raw_material_category_id =
+                $rawMaterialData['raw_material_category_id'];
             if (isset($rawMaterialData['unit'])) $rawMaterial->unit = $rawMaterialData['unit'];
             if (array_key_exists('reorder_level', $rawMaterialData)) $rawMaterial->reorder_level =
                 $rawMaterialData['reorder_level'];
