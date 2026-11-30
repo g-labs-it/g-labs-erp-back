@@ -53,6 +53,7 @@ class StoreProductionOrderRequest extends BaseRequest
                 Rule::in(array_keys(ProductionOrderConstant::COST_KINDS)),
             ],
             'production_costs.*.description' => ['nullable', 'string', 'max:255'],
+            'production_costs.*.quantity' => ['nullable', 'numeric', 'gt:0', 'max:9999999'],
             'production_costs.*.amount' => ['required', 'numeric', 'min:0', 'max:9999999999'],
             'production_extras' => ['nullable', 'array', 'max:' . ProductionOrderConstant::MAX_EXTRA_COSTS],
             'production_extras.*.description' => ['required', 'string', 'max:255'],
