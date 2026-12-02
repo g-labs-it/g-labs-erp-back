@@ -110,7 +110,7 @@ class CustomizationRepository
             $customization->tenant_id = $customizationData['tenant_id'];
             $customization->name = $customizationData['name'];
             $customization->charge_type = $customizationData['charge_type'];
-            $customization->price = $customizationData['price'];
+            $customization->price = $customizationData['price'] ?? null;
             $customization->cost = $customizationData['cost'] ?? null;
             $customization->remarks = $customizationData['remarks'] ?? null;
             $customization->is_active = $customizationData['is_active'];
@@ -143,7 +143,7 @@ class CustomizationRepository
         try {
             $customization->name = $customizationData['name'];
             $customization->charge_type = $customizationData['charge_type'];
-            $customization->price = $customizationData['price'];
+            $customization->price = $customizationData['price'] ?? null;
             $customization->cost = $customizationData['cost'] ?? null;
             $customization->remarks = $customizationData['remarks'] ?? null;
             $customization->is_active = $customizationData['is_active'];
