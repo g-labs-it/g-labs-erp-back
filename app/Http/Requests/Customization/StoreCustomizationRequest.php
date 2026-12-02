@@ -28,7 +28,7 @@ class StoreCustomizationRequest extends BaseRequest
                     ->ignore($this->route('customizationId')),
             ],
             'charge_type' => ['required', 'integer', Rule::in(array_keys(CustomizationConstant::CHARGE_TYPES))],
-            'price' => ['required', 'numeric', 'min:0', 'max:9999999999'],
+            'price' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'cost' => ['nullable', 'numeric', 'min:0', 'max:9999999999'],
             'remarks' => ['nullable', 'string', 'max:1000'],
             'is_active' => [
