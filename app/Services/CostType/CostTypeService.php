@@ -199,6 +199,10 @@ class CostTypeService
         )->keyBy('id');
 
         foreach ($costLines as $index => $costLineData) {
+            if (!empty($costLineData['locked'])) {
+                continue;
+            }
+
             $costType = $costTypes->get((int)$costLineData['cost_type_id']);
 
             if (!$costType) {

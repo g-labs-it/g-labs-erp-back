@@ -361,6 +361,76 @@ class ProductionOrderRepository
 
     /**
      *
+     * Summary: Add a raw material line to a production order in progress, already issued at its cost
+     *
+     * @param ProductionOrder $productionOrder
+     * @param array $productionItemData
+     * @return ProductionOrderItem
+     * @throws Exception
+     */
+    public function storeIssuedItem(ProductionOrder $productionOrder, array $productionItemData): ProductionOrderItem
+    {
+        try {
+            $productionOrderItem = new ProductionOrderItem();
+            $productionOrderItem->production_order_id = $productionOrder->id;
+            $productionOrderItem->raw_material_id = $productionItemData['raw_material_id'];
+            $productionOrderItem->quantity = $productionItemData['quantity'];
+            $productionOrderItem->unit_cost = $productionItemData['unit_cost'];
+            $productionOrderItem->total_cost = $productionItemData['total_cost'];
+            $productionOrderItem->position = $productionItemData['position'];
+            $productionOrderItem->save();
+
+            return $productionOrderItem;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while adding a production order item-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Update an issued raw material line: more issued (quantity and cost) or a new place
+     *
+     * @param ProductionOrderItem $productionOrderItem
+     * @param array $productionItemData
+     * @return ProductionOrderItem
+     * @throws Exception
+     */
+    public function updateIssuedItem(
+        ProductionOrderItem $productionOrderItem,
+        array               $productionItemData
+    ): ProductionOrderItem
+    {
+        try {
+            if (isset($productionItemData['quantity'])) $productionOrderItem->quantity =
+                $productionItemData['quantity'];
+            if (isset($productionItemData['unit_cost'])) $productionOrderItem->unit_cost =
+                $productionItemData['unit_cost'];
+            if (isset($productionItemData['total_cost'])) $productionOrderItem->total_cost =
+                $productionItemData['total_cost'];
+            if (isset($productionItemData['position'])) $productionOrderItem->position =
+                $productionItemData['position'];
+            $productionOrderItem->save();
+
+            return $productionOrderItem;
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while updating a production order item-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
      * Summary: Save the cost a raw material line was issued at (null when it's put back)
      *
      * @param ProductionOrderItem $productionOrderItem
@@ -406,28 +476,9 @@ class ProductionOrderRepository
             ProductionOrderCost::where('production_order_id', '=', $productionOrder->id)->delete();
 
             foreach (array_values($productionCosts) as $index => $productionCostData) {
-                $isPerUnit = (int)$productionCostData['type'] === ProductionOrderConstant::COST_PER_UNIT;
-                $amount = (int)$productionCostData['type'] === ProductionOrderConstant::COST_SALARY
-                    ? 0.0
-                    : round((float)$productionCostData['amount'], 2);
-
                 $productionOrderCost = new ProductionOrderCost();
                 $productionOrderCost->production_order_id = $productionOrder->id;
-                $productionOrderCost->cost_type_id = $productionCostData['cost_type_id'];
-                $productionOrderCost->supplier_id = $productionCostData['supplier_id'] ?? null;
-                $productionOrderCost->type = (int)$productionCostData['type'];
-                $productionOrderCost->description = $productionCostData['description'] ?? null;
-                $isPerBatch = (int)$productionCostData['type'] === ProductionOrderConstant::COST_EXTRA;
-                $quantity = match (true) {
-                    $isPerUnit => round((float)($productionCostData['quantity'] ?? $productionOrder->quantity), 3),
-                    $isPerBatch && !empty($productionCostData['quantity']) =>
-                    round((float)$productionCostData['quantity'], 3),
-                    default => null,
-                };
-
-                $productionOrderCost->unit_amount = $isPerUnit ? $amount : null;
-                $productionOrderCost->quantity = $quantity;
-                $productionOrderCost->amount = $isPerUnit ? round($amount * $quantity, 2) : $amount;
+                $this->fillCost($productionOrderCost, $productionOrder, $productionCostData);
                 $productionOrderCost->position = $index;
                 $productionOrderCost->save();
             }
@@ -440,6 +491,94 @@ class ProductionOrderRepository
 
             throw $exception;
         }
+    }
+
+    /**
+     *
+     * Summary: Save the cost lines of a production order in progress. A line sent back with its `id`
+     * is updated, unless `locked` (marked done or on a supplier bill), which only takes its new place;
+     * a line without one is added; a line not sent back is removed (the service keeps locked lines)
+     *
+     * @param ProductionOrder $productionOrder
+     * @param array $productionCosts
+     * @return void
+     * @throws Exception
+     */
+    public function syncCosts(ProductionOrder $productionOrder, array $productionCosts): void
+    {
+        try {
+            $existingCosts = ProductionOrderCost::where('production_order_id', '=', $productionOrder->id)
+                ->get()
+                ->keyBy('id');
+            $keptIds = [];
+
+            foreach (array_values($productionCosts) as $index => $productionCostData) {
+                $productionOrderCost = !empty($productionCostData['id'])
+                    ? $existingCosts->get((int)$productionCostData['id'])
+                    : null;
+
+                if (!$productionOrderCost) {
+                    $productionOrderCost = new ProductionOrderCost();
+                    $productionOrderCost->production_order_id = $productionOrder->id;
+                }
+
+                if (empty($productionCostData['locked'])) {
+                    $this->fillCost($productionOrderCost, $productionOrder, $productionCostData);
+                }
+
+                $productionOrderCost->position = $index;
+                $productionOrderCost->save();
+                $keptIds[] = $productionOrderCost->id;
+            }
+
+            ProductionOrderCost::where('production_order_id', '=', $productionOrder->id)
+                ->whereNotIn('id', $keptIds)
+                ->delete();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while saving production order costs-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Set a cost line's fields. A per-unit line's amount is its amount per unit times the units
+     * it covers (the batch unless the step is split); a per-batch line's is the amount given
+     *
+     * @param ProductionOrderCost $productionOrderCost
+     * @param ProductionOrder $productionOrder
+     * @param array $productionCostData
+     * @return void
+     */
+    private function fillCost(
+        ProductionOrderCost $productionOrderCost,
+        ProductionOrder     $productionOrder,
+        array               $productionCostData
+    ): void
+    {
+        $isPerUnit = (int)$productionCostData['type'] === ProductionOrderConstant::COST_PER_UNIT;
+        $isPerBatch = (int)$productionCostData['type'] === ProductionOrderConstant::COST_EXTRA;
+        $amount = (int)$productionCostData['type'] === ProductionOrderConstant::COST_SALARY
+            ? 0.0
+            : round((float)$productionCostData['amount'], 2);
+        $quantity = match (true) {
+            $isPerUnit => round((float)($productionCostData['quantity'] ?? $productionOrder->quantity), 3),
+            $isPerBatch && !empty($productionCostData['quantity']) => round((float)$productionCostData['quantity'], 3),
+            default => null,
+        };
+
+        $productionOrderCost->cost_type_id = $productionCostData['cost_type_id'];
+        $productionOrderCost->supplier_id = $productionCostData['supplier_id'] ?? null;
+        $productionOrderCost->type = (int)$productionCostData['type'];
+        $productionOrderCost->description = $productionCostData['description'] ?? null;
+        $productionOrderCost->unit_amount = $isPerUnit ? $amount : null;
+        $productionOrderCost->quantity = $quantity;
+        $productionOrderCost->amount = $isPerUnit ? round($amount * $quantity, 2) : $amount;
     }
 
     /**
