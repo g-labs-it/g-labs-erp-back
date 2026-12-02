@@ -36,9 +36,11 @@ class ProductionOrderConstant
         self::STATUS_COMPLETED,
     ];
 
-    // Statuses in which the order can be edited (nothing has left stock yet)
+    // Statuses in which the order can be edited. A draft is edited freely; an order in progress keeps its product, linked order, issued raw materials
+    // (they can only go up) and the steps marked done or on a supplier bill
     const array EDITABLE_STATUSES = [
         self::STATUS_DRAFT,
+        self::STATUS_IN_PROGRESS,
     ];
 
     // Statuses in which the order can be deleted (it holds no stock)

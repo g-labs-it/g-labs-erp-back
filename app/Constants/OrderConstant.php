@@ -53,9 +53,11 @@ class OrderConstant
         self::STATUS_CONFIRMED,
     ];
 
+    // In production too, so a customer can still change quantities while it's being made
     const array EDITABLE_STATUSES = [
         self::STATUS_PENDING,
         self::STATUS_CONFIRMED,
+        self::STATUS_IN_PRODUCTION,
     ];
 
     const array DELETABLE_STATUSES = [

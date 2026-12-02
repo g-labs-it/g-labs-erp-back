@@ -17,6 +17,9 @@ class UpdateProductionOrderRequest extends StoreProductionOrderRequest
         $rules = parent::rules();
         unset($rules['status']);
 
+        $rules['production_items.*.id'] = ['nullable', 'integer'];
+        $rules['production_costs.*.id'] = ['nullable', 'integer'];
+
         return $rules;
     }
 }

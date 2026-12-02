@@ -271,6 +271,14 @@ class ProductionOrderService
                 ]);
             }
 
+            if ($productionOrder->status === ProductionOrderConstant::STATUS_IN_PROGRESS) {
+                $productionOrder = $this->updateInProgress($productionOrder, $productionOrderData);
+
+                DB::commit();
+
+                return $productionOrder;
+            }
+
             if ((int)$productionOrderData['product_variant_id'] !== $productionOrder->product_variant_id) {
                 $this->ensureManufacturableVariant(
                     $productionOrder->tenant_id,
@@ -387,6 +395,327 @@ class ProductionOrderService
 
             throw $exception;
         }
+    }
+
+    /**
+     *
+     * Summary: Edit a production order in progress. The product and linked order stay; the quantity can
+     * change but not below what was received. Issued raw materials can only go up (the extra and any new
+     * line are issued now at their current average cost; less goes back through Return unused). Steps not
+     * done and not on a supplier bill can be changed, split, added or removed; the others stay as they
+     * are. Runs inside the caller's transaction, with the production order locked
+     *
+     * @param ProductionOrder $productionOrder
+     * @param array $productionOrderData
+     * @return ProductionOrder
+     * @throws Throwable
+     */
+    private function updateInProgress(ProductionOrder $productionOrder, array $productionOrderData): ProductionOrder
+    {
+        if ((int)$productionOrderData['product_variant_id'] !== $productionOrder->product_variant_id) {
+            throw ValidationException::withMessages([
+                'product_variant_id' => 'The product can\'t be changed once production has started.',
+            ]);
+        }
+
+        $orderId = !empty($productionOrderData['order_id']) ? (int)$productionOrderData['order_id'] : null;
+
+        if ($orderId !== $productionOrder->order_id) {
+            throw ValidationException::withMessages([
+                'order_id' => 'The customer order can\'t be changed once production has started.',
+            ]);
+        }
+
+        $quantity = round((float)$productionOrderData['quantity'], 3);
+
+        if ($quantity < (float)$productionOrder->received_quantity) {
+            throw ValidationException::withMessages([
+                'quantity' => $this->formatQuantity((float)$productionOrder->received_quantity)
+                    . ' have already been received, so the quantity can\'t be less.',
+            ]);
+        }
+
+        $productionCosts = $this->inProgressCosts($productionOrder, $productionOrderData['production_costs'] ?? []);
+
+        $this->costTypeService->ensureUsable(
+            $productionOrder->tenant_id,
+            $productionCosts,
+            'production_costs'
+        );
+
+        $this->supplierService->ensureStepSuppliers(
+            $productionOrder->tenant_id,
+            $productionCosts,
+            'production_costs',
+            $this->productionOrderRepository->costsFor($productionOrder->id)
+                ->pluck('supplier_id')->filter()->unique()->values()->all()
+        );
+
+        $this->ensureStepQuantities($productionCosts, $quantity);
+
+        $productionOrder = $this->productionOrderRepository->update($productionOrder, [
+            'quantity' => $quantity,
+            'other_cost' => $this->otherCost(
+                $productionCosts,
+                $productionOrderData['production_extras'] ?? [],
+                $quantity
+            ),
+            'planned_date' => $productionOrderData['planned_date'] ?? null,
+            'remarks' => $productionOrderData['remarks'] ?? null,
+            'updated_by' => Auth::id() ?? null,
+        ]);
+
+        $addedCost = $this->issueMoreMaterials($productionOrder, $productionOrderData['production_items']);
+
+        if ($addedCost > 0) {
+            $productionOrder = $this->productionOrderRepository->update($productionOrder, [
+                'material_cost' => round((float)$productionOrder->material_cost + $addedCost, 2),
+                'updated_by' => Auth::id() ?? null,
+            ]);
+        }
+
+        $this->productionOrderRepository->syncCosts($productionOrder, $productionCosts);
+        $this->productionOrderRepository->replaceExtraCosts(
+            $productionOrder,
+            $productionOrderData['production_extras'] ?? []
+        );
+
+        return $productionOrder;
+    }
+
+    /**
+     *
+     * Summary: The steps of an edit to an order in progress: each line sent back with its `id` must be
+     * the order's; a line marked done or on a supplier bill keeps its saved values (`locked`) and must
+     * be sent back
+     *
+     * @param ProductionOrder $productionOrder
+     * @param array $productionCosts
+     * @return array
+     * @throws Exception
+     */
+    private function inProgressCosts(ProductionOrder $productionOrder, array $productionCosts): array
+    {
+        $existingCosts = $this->productionOrderRepository->costsFor($productionOrder->id)->keyBy('id');
+        $sentIds = [];
+        $lines = [];
+
+        foreach (array_values($productionCosts) as $index => $productionCostData) {
+            if (empty($productionCostData['id'])) {
+                $lines[] = Arr::except($productionCostData, ['id', 'locked']);
+                continue;
+            }
+
+            $productionOrderCost = $existingCosts->get((int)$productionCostData['id']);
+
+            if (!$productionOrderCost) {
+                throw ValidationException::withMessages([
+                    'production_costs.' . $index . '.cost_type_id' => 'This step is not on the production order.',
+                ]);
+            }
+
+            $sentIds[$productionOrderCost->id] = true;
+
+            $lines[] = $this->isLockedStep($productionOrderCost)
+                ? [
+                    'id' => $productionOrderCost->id,
+                    'locked' => true,
+                    'cost_type_id' => $productionOrderCost->cost_type_id,
+                    'supplier_id' => $productionOrderCost->supplier_id,
+                    'type' => $productionOrderCost->type,
+                    'description' => $productionOrderCost->description,
+                    'quantity' => $productionOrderCost->quantity,
+                    'amount' => $productionOrderCost->type === ProductionOrderConstant::COST_PER_UNIT
+                        ? $productionOrderCost->unit_amount
+                        : $productionOrderCost->amount,
+                ]
+                : ['id' => $productionOrderCost->id] + Arr::except($productionCostData, ['locked']);
+        }
+
+        foreach ($existingCosts as $productionOrderCost) {
+            if ($this->isLockedStep($productionOrderCost) && !isset($sentIds[$productionOrderCost->id])) {
+                throw ValidationException::withMessages([
+                    'production_costs' => $productionOrderCost->supplier_bill_id !== null
+                        ? 'A step on a supplier bill can\'t be removed.'
+                        : 'A step marked done can\'t be removed. Undo it first.',
+                ]);
+            }
+        }
+
+        return $lines;
+    }
+
+    /**
+     *
+     * Summary: A step that can't be changed any more: marked done, or on a supplier bill
+     *
+     * @param ProductionOrderCost $productionOrderCost
+     * @return bool
+     */
+    private function isLockedStep(ProductionOrderCost $productionOrderCost): bool
+    {
+        return $productionOrderCost->done_date !== null || $productionOrderCost->supplier_bill_id !== null;
+    }
+
+    /**
+     *
+     * Summary: Save the raw material lines of an edit to an order in progress and issue what was added:
+     * the rise on a line already issued and each new line, at the raw material's current average cost
+     * (raw materials locked in ID order). Issued lines can't be lowered, swapped or removed. Returns the
+     * cost added
+     *
+     * @param ProductionOrder $productionOrder
+     * @param array $productionItems
+     * @return float
+     * @throws Throwable
+     */
+    private function issueMoreMaterials(ProductionOrder $productionOrder, array $productionItems): float
+    {
+        $productionItems = array_values($productionItems);
+        $existingItems = $this->productionOrderRepository->itemsFor($productionOrder->id)->keyBy('id');
+        $rawMaterials = $this->rawMaterialRepository->findMany(
+            $productionOrder->tenant_id,
+            array_merge(
+                array_column($productionItems, 'raw_material_id'),
+                $existingItems->pluck('raw_material_id')->all()
+            )
+        )->keyBy('id');
+        $sentIds = [];
+        $toIssue = [];
+
+        foreach ($productionItems as $index => $productionItemData) {
+            $rawMaterialId = (int)$productionItemData['raw_material_id'];
+            $quantity = round((float)$productionItemData['quantity'], 3);
+            $field = 'production_items.' . $index;
+
+            if (!empty($productionItemData['id'])) {
+                $productionOrderItem = $existingItems->get((int)$productionItemData['id']);
+
+                if (!$productionOrderItem) {
+                    throw ValidationException::withMessages([
+                        $field . '.raw_material_id' => 'This raw material is not on the production order.',
+                    ]);
+                }
+
+                $sentIds[$productionOrderItem->id] = true;
+
+                if ($rawMaterialId !== $productionOrderItem->raw_material_id) {
+                    throw ValidationException::withMessages([
+                        $field . '.raw_material_id' => 'An issued raw material can\'t be swapped. Add the new one '
+                            . 'and return what is unused of this one.',
+                    ]);
+                }
+
+                $issued = round((float)$productionOrderItem->quantity, 3);
+
+                if ($quantity < $issued) {
+                    throw ValidationException::withMessages([
+                        $field . '.quantity' => $this->formatQuantity($issued) . ' has already been issued. Use '
+                            . 'Return unused to give some back.',
+                    ]);
+                }
+
+                $this->productionOrderRepository->updateIssuedItem($productionOrderItem, ['position' => $index]);
+
+                if ($quantity > $issued) {
+                    $toIssue[] = [
+                        'index' => $index,
+                        'item' => $productionOrderItem,
+                        'raw_material_id' => $rawMaterialId,
+                        'quantity' => round($quantity - $issued, 3),
+                    ];
+                }
+
+                continue;
+            }
+
+            $rawMaterial = $rawMaterials->get($rawMaterialId);
+
+            if (!$rawMaterial) {
+                throw ValidationException::withMessages([
+                    $field . '.raw_material_id' => 'Select a raw material.',
+                ]);
+            }
+
+            if ($rawMaterial->trashed()) {
+                throw ValidationException::withMessages([
+                    $field . '.raw_material_id' => $rawMaterial->name . ' has been deleted. Remove it from the '
+                        . 'production order.',
+                ]);
+            }
+
+            $toIssue[] = [
+                'index' => $index,
+                'item' => null,
+                'raw_material_id' => $rawMaterialId,
+                'quantity' => $quantity,
+            ];
+        }
+
+        foreach ($existingItems as $productionOrderItem) {
+            if (!isset($sentIds[$productionOrderItem->id])) {
+                throw ValidationException::withMessages([
+                    'production_items' => ($rawMaterials->get($productionOrderItem->raw_material_id)->name
+                            ?? 'A raw material') . ' has already been issued, so it can\'t be removed. Use '
+                        . 'Return unused instead.',
+                ]);
+            }
+        }
+
+        usort($toIssue, fn($a, $b) => $a['raw_material_id'] <=> $b['raw_material_id']);
+        $addedCost = 0;
+
+        foreach ($toIssue as $issue) {
+            try {
+                $rawMaterialMovement = $this->rawMaterialMovementService->store([
+                    'raw_material_id' => $issue['raw_material_id'],
+                    'type' => RawMaterialMovementConstant::TYPE_PRODUCTION,
+                    'quantity' => -$issue['quantity'],
+                    'reference_type' => ProductionOrder::class,
+                    'reference_id' => $productionOrder->id,
+                    'remarks' => 'Added to production ' . $productionOrder->code,
+                ]);
+
+            } catch (ValidationException $exception) {
+                throw ValidationException::withMessages([
+                    'production_items.' . $issue['index'] . '.quantity' => collect($exception->errors())
+                        ->flatten()->first(),
+                ]);
+
+            } catch (ModelNotFoundException) {
+                throw ValidationException::withMessages([
+                    'production_items.' . $issue['index'] . '.raw_material_id' => 'Select a raw material.',
+                ]);
+            }
+
+            $unitCost = (float)$rawMaterialMovement->unit_cost;
+            $cost = round($issue['quantity'] * $unitCost, 2);
+            $addedCost += $cost;
+
+            if ($issue['item']) {
+                $productionOrderItem = $issue['item'];
+                $quantity = round((float)$productionOrderItem->quantity + $issue['quantity'], 3);
+                $totalCost = round((float)$productionOrderItem->total_cost + $cost, 2);
+
+                $this->productionOrderRepository->updateIssuedItem($productionOrderItem, [
+                    'quantity' => $quantity,
+                    'unit_cost' => round($totalCost / $quantity, 4),
+                    'total_cost' => $totalCost,
+                ]);
+
+                continue;
+            }
+
+            $this->productionOrderRepository->storeIssuedItem($productionOrder, [
+                'raw_material_id' => $issue['raw_material_id'],
+                'quantity' => $issue['quantity'],
+                'unit_cost' => $unitCost,
+                'total_cost' => $cost,
+                'position' => $issue['index'],
+            ]);
+        }
+
+        return round($addedCost, 2);
     }
 
     /**
