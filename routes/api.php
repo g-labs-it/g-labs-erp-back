@@ -38,6 +38,7 @@ use App\Http\Controllers\V1\SupplierBillPayment\SupplierBillPaymentController;
 use App\Http\Controllers\V1\ExpenseCategory\ExpenseCategoryController;
 use App\Http\Controllers\V1\Expense\ExpenseController;
 use App\Http\Controllers\V1\Report\ReportController;
+use App\Http\Controllers\V1\ProductBatch\ProductBatchController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -309,5 +310,11 @@ Route::prefix('v1')->group(function () {
         Route::get('money-out', [ReportController::class, 'moneyOut']);
         Route::get('stock-value', [ReportController::class, 'stockValue']);
         Route::get('orders/{orderId}/profit', [ReportController::class, 'orderProfit']);
+    });
+
+    Route::prefix('product-batches')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [ProductBatchController::class, 'index']);
+        Route::post('merge', [ProductBatchController::class, 'merge']);
+        Route::get('{productBatchId}', [ProductBatchController::class, 'show']);
     });
 });

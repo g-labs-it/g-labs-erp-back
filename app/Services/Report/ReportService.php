@@ -12,6 +12,7 @@ use App\Repositories\Order\OrderRepository;
 use App\Repositories\Report\ReportRepository;
 use Exception;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 class ReportService
 {
@@ -332,7 +333,9 @@ class ReportService
 
             $isSold = in_array($order->status, OrderConstant::STOCK_HOLDING_STATUSES, true);
 
-            $items = $this->reportRepository->orderItemCosts($order->id)->map(function ($row) use ($isSold) {
+            $batches = $isSold ? $this->heldBatches($order->id) : collect();
+
+            $items = $this->reportRepository->orderItemCosts($order->id)->map(function ($row) use ($isSold, $batches) {
                 $itemCost = $isSold
                     ? (float)$row->item_cost
                     : (float)$row->quantity * (float)$row->average_cost;
@@ -350,6 +353,7 @@ class ReportService
                     'customization_cost' => round($customizationCost, 2),
                     'cost' => $cost,
                     'profit' => round((float)$row->line_total - $cost, 2),
+                    'batches' => $batches->get($row->product_variant_id, []),
                 ];
             })->values();
 
@@ -379,6 +383,76 @@ class ReportService
 
             throw $exception;
         }
+    }
+
+    /**
+     *
+     * Summary: The batches a sold order holds each variant from, keyed by variant: code, quantity and
+     * cost per batch. Units put back into the batch a taken batch was merged into are taken off that
+     * taken batch
+     *
+     * @param int $orderId
+     * @return Collection
+     * @throws Exception
+     */
+    private function heldBatches(int $orderId): Collection
+    {
+        $rows = $this->reportRepository->orderBatches($orderId);
+        $mergedInto = $this->reportRepository->mergedBatchTargets(
+            $rows->pluck('product_variant_id')->unique()->values()->all()
+        );
+
+        return $rows->groupBy('product_variant_id')->map(function ($variantRows) use ($mergedInto) {
+            $held = $variantRows->map(fn($row) => [
+                'product_batch_id' => $row->product_batch_id !== null ? (int)$row->product_batch_id : null,
+                'code' => $row->code,
+                'quantity' => (float)$row->quantity,
+                'cost' => (float)$row->cost,
+            ])->values()->all();
+
+            foreach ($held as $returnIndex => $returned) {
+                if ($returned['quantity'] >= 0 || $returned['product_batch_id'] === null) {
+                    continue;
+                }
+
+                foreach ($held as $takenIndex => $taken) {
+                    if ($taken['quantity'] <= 0 || $taken['product_batch_id'] === null) {
+                        continue;
+                    }
+
+                    $batchId = $taken['product_batch_id'];
+                    $guard = 0;
+                    while (isset($mergedInto[$batchId]) && $mergedInto[$batchId] !== $returned['product_batch_id']
+                        && $guard++ < 50) {
+                        $batchId = $mergedInto[$batchId];
+                    }
+
+                    if (($mergedInto[$batchId] ?? null) !== $returned['product_batch_id']) {
+                        continue;
+                    }
+
+                    $quantity = min($taken['quantity'], -$held[$returnIndex]['quantity']);
+                    $unitCost = $held[$returnIndex]['cost'] / $held[$returnIndex]['quantity'];
+
+                    $held[$takenIndex]['quantity'] -= $quantity;
+                    $held[$takenIndex]['cost'] -= $quantity * $unitCost;
+                    $held[$returnIndex]['quantity'] += $quantity;
+                    $held[$returnIndex]['cost'] += $quantity * $unitCost;
+                }
+            }
+
+            return collect($held)
+                ->filter(fn($batch) => $batch['quantity'] > 0.0005)
+                ->map(fn($batch) => [
+                    'product_batch_id' => $batch['product_batch_id'],
+                    'code' => $batch['code'],
+                    'quantity' => round($batch['quantity'], 3),
+                    'unit_cost' => round($batch['cost'] / $batch['quantity'], 4),
+                    'cost' => round($batch['cost'], 2),
+                ])
+                ->values()
+                ->all();
+        });
     }
 
     /**

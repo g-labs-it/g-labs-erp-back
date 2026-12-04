@@ -25,6 +25,7 @@ class StockMovementRepository
             $query = StockMovement::with([
                 'productVariant:id,product_id,sku,name',
                 'productVariant.product:id,code,name,unit',
+                'productBatch:id,code',
                 'createdBy:id,name',
             ])->orderBy('id', 'DESC');
 
@@ -41,6 +42,10 @@ class StockMovementRepository
 
                         case 'product_variant_id':
                             $query->where('product_variant_id', '=', $filterValue);
+                            break;
+
+                        case 'product_batch_id':
+                            $query->where('product_batch_id', '=', $filterValue);
                             break;
 
                         case 'type':
@@ -80,6 +85,7 @@ class StockMovementRepository
             $stockMovement = new StockMovement();
             $stockMovement->tenant_id = $stockMovementData['tenant_id'];
             $stockMovement->product_variant_id = $stockMovementData['product_variant_id'];
+            $stockMovement->product_batch_id = $stockMovementData['product_batch_id'] ?? null;
             $stockMovement->type = $stockMovementData['type'];
             $stockMovement->quantity = $stockMovementData['quantity'];
             $stockMovement->balance_after = $stockMovementData['balance_after'];

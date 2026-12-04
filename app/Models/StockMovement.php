@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 #[Fillable([
     'tenant_id',
     'product_variant_id',
+    'product_batch_id',
     'type',
     'quantity',
     'balance_after',
@@ -35,6 +36,7 @@ class StockMovement extends Model
         return [
             'tenant_id' => 'integer',
             'product_variant_id' => 'integer',
+            'product_batch_id' => 'integer',
             'type' => 'integer',
             'quantity' => 'decimal:3',
             'balance_after' => 'decimal:3',
@@ -62,6 +64,17 @@ class StockMovement extends Model
     public function productVariant(): BelongsTo
     {
         return $this->belongsTo(ProductVariant::class)->withTrashed();
+    }
+
+    /**
+     *
+     * Summary: Get the batch the stock moved in or out of
+     *
+     * @return BelongsTo
+     */
+    public function productBatch(): BelongsTo
+    {
+        return $this->belongsTo(ProductBatch::class);
     }
 
     /**
