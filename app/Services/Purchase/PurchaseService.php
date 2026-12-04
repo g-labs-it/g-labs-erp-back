@@ -432,6 +432,7 @@ class PurchaseService
                 $errorKey,
                 fn() => $this->stockMovementService->store([
                     'product_variant_id' => $purchaseItem->product_variant_id,
+                    'purchase_item_id' => $purchaseItem->id,
                     'type' => $type,
                     'quantity' => $sign * (float)$purchaseItem->quantity,
                     'unit_cost' => $purchaseItem->landed_cost,

@@ -129,6 +129,17 @@ class ProductVariant extends Model
 
     /**
      *
+     * Summary: Get the batches of this variant
+     *
+     * @return HasMany
+     */
+    public function batches(): HasMany
+    {
+        return $this->hasMany(ProductBatch::class);
+    }
+
+    /**
+     *
      * Summary: Get the user who created this variant
      *
      * @return BelongsTo

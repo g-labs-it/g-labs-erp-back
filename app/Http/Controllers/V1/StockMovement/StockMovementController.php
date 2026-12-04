@@ -48,7 +48,7 @@ class StockMovementController extends Controller implements HasMiddleware
     public function index(Request $request): JsonResponse
     {
         try {
-            $search = $request->only(['product_variant_id', 'type']);
+            $search = $request->only(['product_variant_id', 'product_batch_id', 'type']);
             $perPage = $request->input('per_page') ?? null;
 
             $stockMovements = $this->stockMovementService->index($search, $perPage);

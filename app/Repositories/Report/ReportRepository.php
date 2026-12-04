@@ -230,6 +230,75 @@ class ReportRepository
 
     /**
      *
+     * Summary: An order's sales and sale returns per variant and batch: the units taken less those put
+     * back, and what they cost. A return into the batch a taken batch was merged into shows as a negative
+     * row of that batch. Stock taken before batches existed has a null batch
+     *
+     * @param int $orderId
+     * @return Collection
+     * @throws Exception
+     */
+    public function orderBatches(int $orderId): Collection
+    {
+        try {
+            return $this->orderMovements([$orderId])
+                ->leftJoin('product_batches', 'product_batches.id', '=', 'stock_movements.product_batch_id')
+                ->groupBy(
+                    'stock_movements.product_variant_id',
+                    'stock_movements.product_batch_id',
+                    'product_batches.code',
+                    'product_batches.merged_into_id'
+                )
+                ->orderBy('stock_movements.product_batch_id')
+                ->get([
+                    'stock_movements.product_variant_id',
+                    'stock_movements.product_batch_id',
+                    'product_batches.code',
+                    'product_batches.merged_into_id',
+                    DB::raw('SUM(-stock_movements.quantity) AS quantity'),
+                    DB::raw('SUM(-stock_movements.quantity * COALESCE(stock_movements.unit_cost, 0)) AS cost'),
+                ]);
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching an order\'s batches-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: The batch each merged batch of the given variants went into
+     *
+     * @param array $productVariantIds
+     * @return array<int, int>
+     * @throws Exception
+     */
+    public function mergedBatchTargets(array $productVariantIds): array
+    {
+        try {
+            return DB::table('product_batches')
+                ->whereIn('product_variant_id', $productVariantIds)
+                ->whereNotNull('merged_into_id')
+                ->pluck('merged_into_id', 'id')
+                ->map(fn($mergedIntoId) => (int)$mergedIntoId)
+                ->all();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching merged batches-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
      * Summary: Total the expenses of a period per category
      *
      * @param int $tenantId
