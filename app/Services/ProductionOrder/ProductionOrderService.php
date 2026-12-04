@@ -1320,6 +1320,8 @@ class ProductionOrderService
             'Made in production ' . $productionOrder->code
         );
 
+        $this->handOverToLinkedOrder($productionOrder, $quantity);
+
         $this->productionOrderRepository->storeReceipt([
             'tenant_id' => $productionOrder->tenant_id,
             'production_order_id' => $productionOrder->id,
@@ -1337,6 +1339,46 @@ class ProductionOrderService
             'received_cost' => round((float)$productionOrder->received_cost + $totalCost, 2),
             'updated_by' => Auth::id() ?? null,
         ]);
+    }
+
+    /**
+     *
+     * Summary: When the linked customer order already holds the variant (confirmed from stock before
+     * the products were made), hand it the units just received, so the order takes this batch's cost
+     * and the stock it took goes back to its own batches
+     *
+     * @param ProductionOrder $productionOrder
+     * @param float $quantity
+     * @return void
+     * @throws Throwable
+     */
+    private function handOverToLinkedOrder(ProductionOrder $productionOrder, float $quantity): void
+    {
+        if (!$productionOrder->order_id) {
+            return;
+        }
+
+        try {
+            $order = $this->orderRepository->show(
+                $productionOrder->tenant_id,
+                $productionOrder->order_id
+            );
+
+        } catch (ModelNotFoundException) {
+            return;
+        }
+
+        if (!in_array($order->status, OrderConstant::STOCK_HOLDING_STATUSES, true)) {
+            return;
+        }
+
+        $this->stockMovementService->moveOrderToProductionBatch(
+            $productionOrder->product_variant_id,
+            $order->id,
+            $productionOrder->id,
+            $quantity,
+            'Made for this order in production ' . $productionOrder->code
+        );
     }
 
     /**
@@ -1727,6 +1769,7 @@ class ProductionOrderService
         try {
             $this->stockMovementService->store([
                 'product_variant_id' => $productionOrder->product_variant_id,
+                'production_order_id' => $productionOrder->id,
                 'type' => $type,
                 'quantity' => ($isAdding ? 1 : -1) * $quantity,
                 'unit_cost' => $unitCost,
