@@ -1,0 +1,42 @@
+# G Labs: deploy a Laravel API to api-01 on every push to main.
+# Copy to .github/workflows/deploy.yml in the repo.
+# Needs secrets SSH_HOST, SSH_USER, SSH_KEY, SSH_KNOWN_HOSTS and variable APP.
+name: Deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+concurrency:
+  group: deploy-${{ github.repository }}
+  cancel-in-progress: false
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, intl, bcmath, redis
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+      - name: Package
+        run: tar --exclude=.git --exclude=node_modules --exclude=tests --exclude=storage --exclude=.env -czf /tmp/release.tgz .
+
+      - name: Configure SSH
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Upload and deploy
+        run: |
+          scp /tmp/release.tgz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/tmp/${{ vars.APP }}.tgz
+          ssh ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} deploy-laravel ${{ vars.APP }}
