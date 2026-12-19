@@ -39,6 +39,9 @@ use App\Http\Controllers\V1\ExpenseCategory\ExpenseCategoryController;
 use App\Http\Controllers\V1\Expense\ExpenseController;
 use App\Http\Controllers\V1\Report\ReportController;
 use App\Http\Controllers\V1\ProductBatch\ProductBatchController;
+use App\Http\Controllers\V1\WhatsappConversation\WhatsappConversationController;
+use App\Http\Controllers\V1\WhatsappSetting\WhatsappSettingController;
+use App\Http\Controllers\V1\WhatsappWebhook\WhatsappWebhookController;
 
 Route::prefix('v1')->group(function () {
     Route::prefix('auth')->group(function () {
@@ -316,5 +319,26 @@ Route::prefix('v1')->group(function () {
         Route::get('/', [ProductBatchController::class, 'index']);
         Route::post('merge', [ProductBatchController::class, 'merge']);
         Route::get('{productBatchId}', [ProductBatchController::class, 'show']);
+    });
+
+    Route::prefix('whatsapp-conversations')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [WhatsappConversationController::class, 'index']);
+        Route::get('summary', [WhatsappConversationController::class, 'summary']);
+        Route::get('{whatsappConversationId}', [WhatsappConversationController::class, 'show']);
+        Route::put('{whatsappConversationId}/status', [WhatsappConversationController::class, 'updateStatus']);
+        Route::post('{whatsappConversationId}/messages', [WhatsappConversationController::class, 'reply']);
+        Route::get('{whatsappConversationId}/messages/{whatsappMessageId}/media', [
+            WhatsappConversationController::class, 'media',
+        ]);
+    });
+
+    Route::prefix('whatsapp-settings')->middleware('auth:sanctum')->group(function () {
+        Route::get('/', [WhatsappSettingController::class, 'show']);
+        Route::put('/', [WhatsappSettingController::class, 'update']);
+    });
+
+    Route::prefix('whatsapp')->group(function () {
+        Route::get('webhook', [WhatsappWebhookController::class, 'verify']);
+        Route::post('webhook', [WhatsappWebhookController::class, 'handle']);
     });
 });

@@ -204,4 +204,56 @@ class TenantIntegrationRepository
             throw $exception;
         }
     }
+
+    /**
+     *
+     * Summary: Retrieve the active WhatsApp Cloud integration of the business that owns a WhatsApp
+     * phone number ID (Meta's webhook says which number was messaged), if there is one
+     *
+     * @param string $phoneNumberId
+     * @return TenantIntegration|null
+     * @throws Exception
+     */
+    public function findActiveWhatsappByPhoneNumberId(string $phoneNumberId): TenantIntegration|null
+    {
+        try {
+            return TenantIntegration::where('provider', '=', TenantIntegrationConstant::PROVIDER_WHATSAPP_CLOUD)
+                ->where('is_active', '=', TenantIntegrationConstant::ACTIVE)
+                ->where('settings->phone_number_id', '=', $phoneNumberId)
+                ->first();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching a whatsapp integration-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
+
+    /**
+     *
+     * Summary: Retrieve every active WhatsApp Cloud integration (to check Meta's webhook
+     * verify token against)
+     *
+     * @return Collection
+     * @throws Exception
+     */
+    public function activeWhatsappIntegrations(): Collection
+    {
+        try {
+            return TenantIntegration::where('provider', '=', TenantIntegrationConstant::PROVIDER_WHATSAPP_CLOUD)
+                ->where('is_active', '=', TenantIntegrationConstant::ACTIVE)
+                ->get();
+
+        } catch (Exception $exception) {
+            ApiExceptionHelper::throw(
+                exception: $exception,
+                message: 'An error occurred while fetching whatsapp integrations-(repository): '
+            );
+
+            throw $exception;
+        }
+    }
 }

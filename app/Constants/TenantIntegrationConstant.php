@@ -14,6 +14,7 @@ class TenantIntegrationConstant
     const string PROVIDER_SMS_GATEWAY = 'SMS_GATEWAY';
     const string PROVIDER_WHATSAPP_CLOUD = 'WHATSAPP_CLOUD';
     const string PROVIDER_EMAIL_SMTP = 'EMAIL_SMTP';
+    const string PROVIDER_ANTHROPIC = 'ANTHROPIC';
 
     const array PROVIDERS = [
         self::PROVIDER_KOOMBIYO,
@@ -21,14 +22,16 @@ class TenantIntegrationConstant
         self::PROVIDER_SMS_GATEWAY,
         self::PROVIDER_WHATSAPP_CLOUD,
         self::PROVIDER_EMAIL_SMTP,
+        self::PROVIDER_ANTHROPIC,
     ];
 
     const array CREDENTIAL_FIELDS = [
         self::PROVIDER_KOOMBIYO => ['api_key'],
         self::PROVIDER_FARDAR => ['client_id', 'api_key'],
         self::PROVIDER_SMS_GATEWAY => ['username', 'password'],
-        self::PROVIDER_WHATSAPP_CLOUD => ['access_token', 'app_secret'],
+        self::PROVIDER_WHATSAPP_CLOUD => ['access_token', 'app_secret', 'verify_token'],
         self::PROVIDER_EMAIL_SMTP => ['password'],
+        self::PROVIDER_ANTHROPIC => ['api_key'],
     ];
 
     const array SETTING_FIELDS = [
@@ -37,6 +40,7 @@ class TenantIntegrationConstant
         self::PROVIDER_SMS_GATEWAY => ['sender_mask'],
         self::PROVIDER_WHATSAPP_CLOUD => ['phone_number_id', 'business_account_id'],
         self::PROVIDER_EMAIL_SMTP => ['host', 'port', 'encryption', 'username', 'from_address', 'from_name'],
+        self::PROVIDER_ANTHROPIC => [],
     ];
 
     // Fardar Express charges for the first kg, then for each started kg after it. These are used
