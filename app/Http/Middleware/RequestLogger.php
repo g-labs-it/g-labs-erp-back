@@ -20,12 +20,14 @@ class RequestLogger
      */
     public function handle(Request $request, Closure $next): Response
     {
+        $unlogged = $request->is(...LogConstant::UNLOGGED_INPUT_PATHS);
+
         Log::info('Incoming Request', [
             'method' => $request->method(),
-            'url' => $request->fullUrl(),
+            'url' => $unlogged ? $request->url() : $request->fullUrl(),
             'ip' => $request->ip(),
             'headers' => collect($request->header())->except(LogConstant::SENSITIVE_HEADERS)->all(),
-            'input' => $request->except(LogConstant::SENSITIVE_FIELDS),
+            'input' => $unlogged ? '[not logged]' : $request->except(LogConstant::SENSITIVE_FIELDS),
         ]);
 
         return $next($request);

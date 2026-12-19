@@ -160,6 +160,12 @@ class RolePermissionSeeder extends Seeder
             'edit tenant integration',
             'delete tenant integration',
 
+            // WhatsApp
+            'view whatsapp conversation',
+            'reply whatsapp conversation',
+            'view whatsapp setting',
+            'edit whatsapp setting',
+
             // Dashboard
             'view dashboard',
         ];
@@ -268,6 +274,10 @@ class RolePermissionSeeder extends Seeder
             'create tenant integration',
             'edit tenant integration',
             'delete tenant integration',
+            'view whatsapp conversation',
+            'reply whatsapp conversation',
+            'view whatsapp setting',
+            'edit whatsapp setting',
             'view dashboard',
         ]);
         Role::firstOrCreate(['name' => UserConstant::MANAGER])->syncPermissions([
@@ -334,6 +344,9 @@ class RolePermissionSeeder extends Seeder
             'update purchase status',
             'create purchase payment',
             'view tenant setting',
+            'view whatsapp conversation',
+            'reply whatsapp conversation',
+            'view whatsapp setting',
             'view dashboard',
         ]);
         Role::firstOrCreate(['name' => UserConstant::STAFF])->syncPermissions([
@@ -358,6 +371,8 @@ class RolePermissionSeeder extends Seeder
             'view quotation',
             'create quotation',
             'edit quotation',
+            'view whatsapp conversation',
+            'reply whatsapp conversation',
             'view dashboard',
         ]);
 
