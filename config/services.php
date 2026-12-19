@@ -35,6 +35,14 @@ return [
         'timeout' => (int)env('FARDAR_TIMEOUT', 20),
     ],
 
+    // WhatsApp Cloud API (Meta Graph API). Each tenant's access token, app secret and phone
+    // number ID are kept on its WHATSAPP_CLOUD tenant integration, not here.
+    'whatsapp' => [
+        'graph_url' => env('WHATSAPP_GRAPH_URL', 'https://graph.facebook.com'),
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v23.0'),
+        'timeout' => (int)env('WHATSAPP_TIMEOUT', 20),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),
